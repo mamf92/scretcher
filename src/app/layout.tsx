@@ -20,11 +20,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         >
           Skip to content
         </a>
+        {process.env.NEXT_PUBLIC_WEBMCP === 'true' && <WebMCP />}
         <Header />
         <Breadcrumb />
         {children}
         <Footer />
-        {process.env.NEXT_PUBLIC_WEBMCP === 'true' && <WebMCP />}
         {process.env.NEXT_PUBLIC_WEBMCP === 'true' && <CartActions />}
       </body>
     </html>

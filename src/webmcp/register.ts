@@ -45,18 +45,44 @@ type ModelContext = {
 
 // Chrome's imperative API associates each registration with a lifetime signal.
 // Only unregister our own tools. Ordinary shopping stays available without WebMCP.
-export function registerTools(tools: Tool[]) {
+export function registerTools(
+  tools: Tool[],
+  status: (state: 'ready' | 'failed' | 'unavailable') => void,
+  onCall?: () => void,
+) {
   const context = (document as Document & { modelContext?: ModelContext }).modelContext;
-  if (!context?.registerTool) return;
+  if (!context?.registerTool) {
+    status('unavailable');
+    return;
+  }
   const controller = new AbortController();
   const { signal } = controller;
 
   const register = async () => {
     try {
-      await Promise.all(tools.map((tool) => context.registerTool(tool, { signal })));
+      await Promise.all(
+        tools.map((definition) =>
+          context.registerTool(
+            {
+              ...definition,
+              execute(input: unknown, execution?: Execution) {
+                if (signal.aborted)
+                  return Promise.resolve(JSON.stringify({ error: 'Tool no longer available.' }));
+                onCall?.();
+                return definition.execute(input, {
+                  signal: execution?.signal ? AbortSignal.any([signal, execution.signal]) : signal,
+                });
+              },
+            },
+            { signal },
+          ),
+        ),
+      );
+      if (!signal.aborted) status('ready');
     } catch {
       if (!signal.aborted) {
         controller.abort();
+        status('failed');
         console.warn('WebMCP tools are unavailable in this browser.');
       }
     }

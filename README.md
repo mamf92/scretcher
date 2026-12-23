@@ -55,3 +55,13 @@ With a production server running, install Chromium using `npx playwright install
 - `EXPECT_TOOLS=0 npm run test:webmcp` checks that a disabled build registers no tools.
 
 The live tests use Vanilla Perfume from the shared catalogue. Native tool checks were verified in Chromium 156 with support for document.modelContext.getTools and executeTool. Browser support is experimental.
+
+## Compare shopping with and without tools
+
+[Open the shopping timer](https://skretcher.netlify.app/?demo=1). Enter a model label and shopping task, then copy the prompt into an assistant connected to the same browser tab. The page does not run a model. No API key belongs on the page. Leave private information out of the prompt.
+
+The demo registers `start_timer` and `stop_timer` in both modes when WebMCP is supported. Switch off shopping tools to leave just those two functions. Without WebMCP, use the timer buttons and UI only mode. Start locks the selected mode. Repeated starts keep the first timestamp. The timer survives navigation and reloads when session storage is available.
+
+The last ten runs include elapsed wall time, model label, prompt and shopping tool invocation count, including attempts that return errors. They stay in the tab. A zero count means the assistant did not call the shopping tools during the timed interval. Compare the final cart manually, then restore the same starting cart before switching modes. The demo does not measure token usage, verify model identity or grade success.
+
+Use `npm run test:timer` against an enabled local production server. Set SHOP_URL to its origin and CHROMIUM_PATH if needed.

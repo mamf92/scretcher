@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import { cartActions, undoChange, type CartChange } from './actions';
+import { useDemo, countCall } from './timer';
+import { discovery } from './discovery';
 import { registerTools } from './register';
 
 export default function CartActions() {
@@ -11,15 +13,27 @@ export default function CartActions() {
   const [undone, setUndone] = useState(false);
   const items = useCartStore((state) => state.items);
 
+  const enabled = useDemo((s) => s.enabled);
+  const loaded = useDemo((s) => s.loaded);
   useEffect(() => {
-    if (process.env.NEXT_PUBLIC_WEBMCP === 'true')
-      return registerTools(
-        cartActions((next) => {
+    if (!loaded) return;
+    if (!enabled) {
+      useDemo.setState({ shop: 'off' });
+      return;
+    }
+    useDemo.setState({ shop: 'checking' });
+    return registerTools(
+      [
+        ...discovery,
+        ...cartActions((next) => {
           setChange(next);
           setUndone(false);
         }),
-      );
-  }, []);
+      ],
+      (shop) => useDemo.setState({ shop }),
+      countCall,
+    );
+  }, [enabled, loaded]);
 
   const visible = change && (undone ? items === change.before : items === change.after);
   return (

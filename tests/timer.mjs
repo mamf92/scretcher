@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+const origin = process.env.SHOP_URL || 'http://localhost:3000';
+for (const native of [true, false]) {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+    args: native ? ['--enable-experimental-web-platform-features'] : [],
+  });
+  try {
+    const page = await browser.newPage({
+      ignoreHTTPSErrors: process.env.TEST_PROXY_CA === '1',
+      viewport: { width: 1280, height: 900 },
+    });
+    page.setDefaultTimeout(10000);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    if (!native)
+      await page.addInitScript(() =>
+        Object.defineProperty(document, 'modelContext', { value: undefined }),
+      );
+    await page.goto(origin + '/?demo=1', { waitUntil: 'domcontentloaded' });
+    const toggle = page.getByRole('switch', { name: 'Shopping tools' });
+    await toggle.waitFor();
+    const check = async (n) =>
+      page.waitForFunction(
+        async (count) => (await document.modelContext.getTools()).length === count,
+        n,
+      );
+    const call = (name, args = {}) =>
+      page.evaluate(
+        async ({ name, args }) => {
+          const c = document.modelContext;
+          const t = (await c.getTools()).find((t) => t.name === name);
+          return JSON.parse(await c.executeTool(t, args));
+        },
+        { name, args },
+      );
+    const button = (name) => page.getByRole('button', { name, exact: true });
+    if (native) {
+      await check(7);
+      await page.getByLabel('Model or tester').fill('Browser trial');
+      await page.getByLabel('Shopping task').fill('Find the cheapest headphones.');
+      for (const width of [1280, 375, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.equal(await page.evaluate(() => document.body.scrollWidth), width);
+        if (process.env.CAPTURE) await page.screenshot({ path: '/tmp/demo-' + width + '.png' });
+      }
+      await toggle.click();
+      await check(2);
+      const first = await call('start_timer');
+      assert.equal(first.started, (await call('start_timer')).started);
+      assert.equal(first.shoppingTools, false);
+      await page.waitForFunction(() => document.querySelector('[role=switch]').disabled);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await check(2);
+      assert.equal((await call('stop_timer')).shoppingCalls, 0);
+      await toggle.click();
+      await check(7);
+      assert.equal((await call('start_timer')).shoppingTools, true);
+      assert.ok((await call('search_products', { query: 'headphones' })).count > 0);
+      await call('get_cart');
+      const done = await call('stop_timer');
+      assert.equal(done.shoppingCalls, 2);
+      assert.ok(done.elapsedMs >= 0);
+      await call('stop_timer');
+      await page.locator('aside summary').first().waitFor();
+      assert.equal(await page.locator('aside summary').count(), 2);
+      await button('Clear history').click();
+      await button('Close demo').click();
+      await check(5);
+      await button('Try the WebMCP timer').click();
+      await check(7);
+    } else {
+      await page.getByText('WebMCP unavailable in this browser').waitFor();
+      assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+    }
+    await button('Start timer').click();
+    await page.locator('header a[href="/cart"]').click();
+    await page.waitForURL('**/cart');
+    await button('Stop timer').click();
+    await page.locator('aside summary').first().waitFor();
+    assert.deepEqual(errors, []);
+    console.log(
+      native
+        ? 'Native tools, mode switch, reload, call count and timer passed'
+        : 'Manual fallback and navigation passed',
+    );
+  } finally {
+    await browser.close();
+  }
+}
