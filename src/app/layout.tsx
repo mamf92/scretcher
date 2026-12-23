@@ -1,3 +1,4 @@
+import CartActions from '@/webmcp/CartActions';
 import WebMCP from '@/webmcp/WebMCP';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
@@ -24,6 +25,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         {children}
         <Footer />
         {process.env.NEXT_PUBLIC_WEBMCP === 'true' && <WebMCP />}
+        {process.env.NEXT_PUBLIC_WEBMCP === 'true' && <CartActions />}
       </body>
     </html>
   );

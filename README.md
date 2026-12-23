@@ -28,3 +28,12 @@ WebMCP is off by default. Set `NEXT_PUBLIC_WEBMCP=true` **before building** to e
 - `get_cart` takes an empty object and reports the current browser cart in demo USD.
 
 To disable registration, unset NEXT_PUBLIC_WEBMCP and rebuild. For rollback, use a clean branch at the desired checkpoint instead of overwriting local changes.
+
+### Reversible changes
+
+- `set_cart_quantity` accepts productId and an absolute integer quantity from 0 to 99. Zero removes the item. The latest effective change offers Undo until the cart changes again.
+- `remove_from_cart` accepts productId. A repeat removal is a no-op.
+
+The tools do not submit the checkout or contact form. Browser agents may still click page controls. Only use this with demo data. Validate again on the server before introducing real transactions.
+
+With the enabled build running, `npm run test:webmcp` invokes the five native tools directly in a fresh browser, then checks manual edits and undo. For a disabled build run `EXPECT_TOOLS=0 npm run test:webmcp`. Use a compatible Chromium version with document.modelContext.getTools and executeTool. Tested with Chromium 156. This is a functional integration test and calls no language model.
