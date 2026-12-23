@@ -22,9 +22,9 @@ for (const native of [true, false]) {
     const toggle = page.getByRole('combobox', { name: 'Run mode' });
     await toggle.waitFor();
     if (process.env.CAPTURE && native) await page.screenshot({ path: '/tmp/initial.png' });
-    const guide = page.getByText('How to test with Claude or another assistant');
+    const guide = page.getByText('What you need');
     await guide.click();
-    await page.getByRole('link', { name: 'Claude in Chrome extension' }).waitFor();
+    await page.getByRole('link', { name: 'Claude in Chrome' }).waitFor();
     await guide.click();
     const check = async (n) =>
       page.waitForFunction(
@@ -42,15 +42,27 @@ for (const native of [true, false]) {
       );
     const button = (name) => page.getByRole('button', { name, exact: true });
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await button('Copy benchmark prompt').click();
-    const prompt = await page.evaluate(() => navigator.clipboard.readText());
-    assert.ok(prompt.includes(origin + '/?demo=1'));
-    assert.ok(
-      prompt.includes('Run 1 — UI only') &&
-        prompt.includes('Run 2 — Free choice') &&
-        prompt.includes('Run 3 — Tools required'),
-    );
-    assert.ok(prompt.includes('Gaming Mouse') && prompt.includes('WebMCP unavailable'));
+    const copied = async (name) => {
+      await button(name).click();
+      await page.getByText('Copied. Paste into your assistant.').waitFor();
+      return page.evaluate(() => navigator.clipboard.readText());
+    };
+    const short = await copied('Copy short prompt');
+    const full = await copied('Copy full prompt');
+    assert.ok(full.includes(origin + '/?demo=1'));
+    assert.ok(full.length > short.length);
+    for (const prompt of [short, full])
+      for (const text of [
+        'Gaming Mouse',
+        'Run 1: WebMCP off',
+        'Set Run mode to UI only',
+        'Run 2: WebMCP on',
+        'Set Run mode to Tools required',
+        'Click Start timer',
+        'Click Stop timer',
+        'get_cart',
+      ])
+        assert.ok(prompt.includes(text), text);
     await page.getByText('Benchmark results · 10 verified runs').click();
     await page.getByText('14.44 s').waitFor();
     if (native) {

@@ -1,38 +1,31 @@
 export default function HowToTest() {
   return (
     <details name="help" className="border-line mt-4 border-t text-sm">
-      <summary className="py-3 font-semibold">How to test with Claude or another assistant</summary>
+      <summary className="py-3 font-semibold">What you need</summary>
       <p>
-        Use an assistant with browser control, such as the{' '}
+        An assistant that can click on a live page, such as{' '}
         <a
           className="text-link"
           href="https://support.claude.com/en/articles/12012173-get-started-with-claude-in-chrome"
           target="_blank"
           rel="noreferrer"
         >
-          Claude in Chrome extension
+          Claude in Chrome
         </a>
-        . Paste the prompt and allow access to this tab.
-      </p>
-      <p className="mt-2">
-        The assistant selects each mode, starts and stops the timer and resets the cart between
-        runs. Check the totals yourself. Later runs can benefit from practice.
-      </p>
-      <p className="mt-2">
-        WebMCP needs both a{' '}
+        . The second run also needs a{' '}
         <a
           className="text-link"
           href="https://developer.chrome.com/docs/ai/webmcp"
           target="_blank"
           rel="noreferrer"
         >
-          compatible browser
+          browser with WebMCP
         </a>{' '}
-        and assistant access. Tools required checks for native cart updates and a final{' '}
-        <code>get_cart</code> call. Timer calls don’t count.
+        and an assistant that can use its tools.
       </p>
       <p className="mt-2">
-        No key needed. Avoid private data. Export results before closing this tab.
+        Check the totals yourself. Results stay in the tab where the test ran, so export them before
+        closing it.
       </p>
     </details>
   );

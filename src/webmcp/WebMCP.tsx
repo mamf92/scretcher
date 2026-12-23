@@ -4,7 +4,7 @@ import { Timer, ChevronDown, Copy, X, ArrowUpRight } from 'lucide-react';
 import { registerTools } from './register';
 import { useCartStore } from '@/store/cartStore';
 import { useDemo, start, stop, hydrate, timerTools, update, cartInfo, skipReasons } from './timer';
-import { benchmarkPrompt } from './benchmark';
+import { appPrompt, tabPrompt } from './benchmark';
 import HowToTest, { Results } from './HowToTest';
 import { money } from '@/lib/pricing';
 
@@ -28,11 +28,11 @@ function Clock({ started, last }: { started?: number; last: number }) {
 function Panel() {
   const { active, model, prompt, shop, timer, history } = useDemo();
   const [notice, setNotice] = useState('');
+  const [fallback, setFallback] = useState('');
   useCartStore((s) => s.items);
   const cart = cartInfo();
 
   const updated = history[0] && history[0].initial !== cart.signature;
-  const instructions = benchmarkPrompt(prompt, location.origin + '/?demo=1');
   const checking = timer === 'checking' || shop === 'checking';
   function exportRuns() {
     const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
@@ -43,12 +43,14 @@ function Panel() {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  async function copy() {
+  async function copy(instructions: string) {
+    setFallback('');
     try {
       await navigator.clipboard.writeText(instructions);
       setNotice('Copied. Paste into your assistant.');
     } catch {
-      setNotice('Clipboard unavailable. Select the instructions below.');
+      setNotice('Clipboard unavailable. Select the prompt below.');
+      setFallback(instructions);
     }
   }
   return (
@@ -57,32 +59,57 @@ function Panel() {
         <section>
           <h2 className="font-heading text-3xl font-medium md:text-4xl">Test your AI shopper</h2>
           <p className="text-muted mt-2 text-sm">
-            Copy the prompt and paste it into an assistant with browser control.
+            Time an assistant on one task, first without WebMCP and then with it.
           </p>
           <label className="mt-3 block text-sm font-medium">
             Shopping task
             <textarea
               className="field mt-1"
-              rows={3}
+              rows={4}
               maxLength={1500}
               value={prompt}
               disabled={!!active}
               onChange={(e) => {
                 setNotice('');
+                setFallback('');
                 update({ prompt: e.target.value });
               }}
             />
           </label>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              disabled={!!active || checking || !prompt.trim()}
-              className="button"
-              onClick={copy}
-            >
-              <Copy size={16} aria-hidden />
-              Copy benchmark prompt
-            </button>
+          <h3 className="mt-4 text-sm font-semibold">Where is your assistant?</h3>
+          <ul className="divide-line divide-y">
+            {[
+              {
+                title: 'In this browser',
+                desc: 'It can already see and control this tab.',
+                label: 'Copy short prompt',
+                text: () => tabPrompt(prompt),
+              },
+              {
+                title: 'In another tab or app',
+                desc: 'A chat on your phone or computer that opens the shop in its own browser.',
+                label: 'Copy full prompt',
+                text: () => appPrompt(prompt, location.origin + '/?demo=1'),
+              },
+            ].map(({ title, desc, label, text }) => (
+              <li key={title} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0 flex-1 basis-52 text-sm">
+                  <strong>{title}</strong>
+                  <p className="text-muted">{desc}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={!!active || checking || !prompt.trim()}
+                  className="button"
+                  onClick={() => copy(text())}
+                >
+                  <Copy size={16} aria-hidden />
+                  {label}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center gap-3">
             {cart.count > 0 && (
               <span className="text-muted text-sm">
                 {cart.count} in cart · {money(cart.total)}
@@ -104,8 +131,8 @@ function Panel() {
           <p role="status" className="text-sm">
             {notice}
           </p>
-          {notice.startsWith('Clipboard') && (
-            <p className="wrap-anywhere whitespace-pre-wrap select-all">{instructions}</p>
+          {fallback && (
+            <p className="text-sm wrap-anywhere whitespace-pre-wrap select-all">{fallback}</p>
           )}
           {updated && cart.count > 0 && (
             <p className="mt-2 text-sm">Empty the cart before the next run.</p>
@@ -127,12 +154,11 @@ function Panel() {
           <HowToTest />
         </section>
         <section className="min-w-0 text-sm">
-          <h2 className="eyebrow mt-2">One task, three runs</h2>
+          <h2 className="eyebrow mt-2">One task, two runs</h2>
           <ol className="my-4 space-y-3">
             {[
-              ['UI only', 'Shop with clicks and search.'],
-              ['Free choice', 'Let the assistant choose how to shop.'],
-              ['Tools required', 'Shop and check the cart through WebMCP.'],
+              ['WebMCP off', 'Start the clock, shop by clicking, stop the clock.'],
+              ['WebMCP on', 'Same task and clock, using the shop’s tools.'],
             ].map(([title, desc], i) => (
               <li key={title} className="flex items-center gap-3">
                 <span className="bg-primary text-background grid size-7 shrink-0 place-items-center rounded-full tabular-nums">
@@ -277,9 +303,9 @@ export default function WebMCP() {
                   })
                 }
               >
-                <option value="ui">1 · UI only</option>
-                <option value="choice">2 · Free choice</option>
-                <option value="required">3 · Tools required</option>
+                <option value="ui">UI only</option>
+                <option value="choice">Free choice</option>
+                <option value="required">Tools required</option>
               </select>
               <div className="flex min-h-14 grow items-center justify-end gap-3 max-sm:justify-between">
                 <Clock started={active?.started} last={history[0]?.ms ?? 0} />
