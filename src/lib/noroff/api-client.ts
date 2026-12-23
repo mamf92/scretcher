@@ -25,6 +25,7 @@ export class ApiClientError extends Error {
 async function apiClient<T = unknown>(endpoint: string): Promise<T> {
   const config: RequestInit = {
     method: 'GET',
+    signal: AbortSignal.timeout(12000),
     next: { revalidate: 3600 },
   };
 

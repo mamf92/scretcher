@@ -1,14 +1,15 @@
+export { homeMetadata as generateMetadata } from '@/lib/seo';
 import SearchSection from '@/components/features/products/search/search-section';
 import HeroImage from '@/components/ui/hero-image';
 import CategoryDivider from '@/components/features/categories/category-devider';
 import { FieldOptions } from '@/types/api/serviceOptions';
 
 interface HomeProps {
-  searchParams: {
+  searchParams: Promise<{
     q?: string;
     filter?: string;
     sortField?: FieldOptions;
-  };
+  }>;
 }
 
 export default async function Home({ searchParams }: HomeProps) {

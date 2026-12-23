@@ -1,35 +1,31 @@
-import { Product } from '@/types/product';
-import { PaginatedResponse, SingleResponse } from '@/types/api/api-response-types';
-import { get } from '@/lib/noroff/api-client';
-import { PaginationOptions, SortingOptions } from '@/types/api/serviceOptions';
+import type { Product } from '@/types/product';
+import type { PaginatedResponse, SingleResponse } from '@/types/api/api-response-types';
+import { ApiClientError, get } from '@/lib/noroff/api-client';
+import { pageSchema, productSchema } from '@/lib/noroff/product';
+import type { PaginationOptions, SortingOptions } from '@/types/api/serviceOptions';
+import { z } from 'zod';
 
 export async function getProductById(productId: string): Promise<SingleResponse<Product>> {
-  const response = await get<SingleResponse<Product>>(`/online-shop/${productId}`);
-  return response;
+  if (!z.uuid().safeParse(productId).success)
+    throw new ApiClientError({ errors: [{ message: 'Product not found' }] }, 404);
+  const { data } = z.object({ data: productSchema }).parse(await get('/online-shop/' + productId));
+  if (data.id !== productId) throw new Error('Unexpected product response');
+  return { data, meta: {} };
 }
 
-export async function getAllProducts({
-  sortField = 'title',
-  sortOrder = 'asc',
-}: SortingOptions): Promise<PaginatedResponse<Product>> {
-  // Fetch all products by paginating through the API,
-  // this is necessary because the API does not provide filter options.
-  // Could be mitigated by caching the results on the client side, but for simplicity we will fetch all products every time.
-
-  let page = 1;
-  let allProducts: Product[] = [];
-
-  while (true) {
-    const response = await getPaginatedProducts({ page, limit: 100, sortField, sortOrder });
-    allProducts = allProducts.concat(response.data);
-    if (response.meta.isLastPage) {
-      return {
-        data: allProducts,
-        meta: response.meta,
-      };
-    }
-    page++;
+export async function getAllProducts(
+  options: Partial<SortingOptions> = {},
+): Promise<PaginatedResponse<Product>> {
+  const data: Product[] = [];
+  for (let page = 1; page <= 100; page++) {
+    const result = await getPaginatedProducts({ ...options, page, limit: 100 });
+    if (result.meta.currentPage !== page) throw new Error('Unexpected catalogue page');
+    data.push(...result.data);
+    if (result.meta.isLastPage) return { data, meta: result.meta };
+    if (result.meta.nextPage !== page + 1 || !result.data.length)
+      throw new Error('Invalid catalogue pagination');
   }
+  throw new Error('Catalogue exceeds page limit');
 }
 
 export async function getPaginatedProducts({
@@ -37,12 +33,15 @@ export async function getPaginatedProducts({
   limit = 10,
   sortField = 'title',
   sortOrder = 'asc',
-}: PaginationOptions & SortingOptions): Promise<PaginatedResponse<Product>> {
-  // The API does not provide filter options, so we need to fetch all products and filter them on the client side.
-  // This is not ideal, but it is necessary given the limitations of the API.
-  // In a real-world scenario, we would want to implement server-side filtering and pagination to avoid fetching unnecessary data.
-
-  return await get<PaginatedResponse<Product>>(
-    `/online-shop?page=${page}&limit=${limit}&sort=${sortField}&sortOrder=${sortOrder}`,
-  );
+}: PaginationOptions & Partial<SortingOptions>): Promise<PaginatedResponse<Product>> {
+  const sort = ['title', 'price', 'discountedPrice', 'rating'].includes(sortField)
+    ? sortField
+    : 'title';
+  const query = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+    sort,
+    sortOrder: sortOrder === 'desc' ? 'desc' : 'asc',
+  });
+  return pageSchema.parse(await get('/online-shop?' + query));
 }

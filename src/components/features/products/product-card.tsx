@@ -2,7 +2,7 @@
 
 import { useCartStore } from '@/store/cartStore';
 import { Product } from '@/types/product';
-import Image from 'next/image';
+import Image from '@/components/SafeImage';
 
 interface CardProps {
   product: Product;

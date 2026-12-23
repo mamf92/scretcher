@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation';
 import HeroImage from '@/components/features/categories/hero-image';
 import CategoryDivider from '@/components/features/categories/category-devider';
 import ProductGrid from '@/components/features/products/product-grid';
@@ -13,7 +14,8 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   const { category } = await params;
 
   const products = await getAllProducts({ sortField: 'title', sortOrder: 'asc' });
-  const filteredProducts = products.data.filter((product) => product.tags.includes(category));
+  const filteredProducts = products.data.filter((product) => product.tags.includes(decodeURIComponent(category)));
+  if (!filteredProducts.length) notFound();
 
   return (
     <main className="mx-auto flex w-full flex-1 flex-col items-center gap-2 px-4 pb-4">

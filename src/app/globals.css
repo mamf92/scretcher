@@ -1,6 +1,10 @@
 @import 'tailwindcss';
 
 :root {
+  --font-aboreto: "Fraunces Variable", serif;
+  --font-alegreya-sans-sc: "Fraunces Variable", serif;
+  --font-zen-kurenaido: "DM Sans Variable", sans-serif;
+  --font-inter: "DM Sans Variable", sans-serif;
   --background: #ffffff;
   --foreground: #1e1e1e;
   --color-changing: #735e4d;
