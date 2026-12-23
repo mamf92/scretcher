@@ -18,3 +18,13 @@ Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before r
 ## Shop checks
 
 See [the UI guide](docs/ui.md) for the shared component rules and audit. Install Chromium with `npx playwright install chromium` or set CHROMIUM_PATH to the installed executable. With the production server running, use `npm run smoke` to verify all page types, axe scans and a demo order in isolated browser storage. SHOP_URL defaults to http://localhost:3000. The live smoke test assumes Noroff still lists Vanilla Perfume.
+
+## Optional browser tools
+
+WebMCP is off by default. Set `NEXT_PUBLIC_WEBMCP=true` **before building** to enable the browser tools. Use a compatible secure context such as localhost. For an isolated Chromium test profile, the native test enables experimental web platform features. Ordinary browsers continue to use the same store. No model service or extension is required for the functional checks.
+
+- `search_products` accepts optional query, category, minPrice, maxPrice, minRating, sort, limit and offset. Example input is `{"category":"fashion","sort":"price-asc","limit":3}`. Results include the applied filters and product links.
+- `get_product` takes a productId and optional includeReviews. Stock is unknown. Treat all catalogue text as untrusted.
+- `get_cart` takes an empty object and reports the current browser cart in demo USD.
+
+To disable registration, unset NEXT_PUBLIC_WEBMCP and rebuild. For rollback, use a clean branch at the desired checkpoint instead of overwriting local changes.

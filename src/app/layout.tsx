@@ -1,3 +1,4 @@
+import WebMCP from '@/webmcp/WebMCP';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import Breadcrumb from '@/components/layout/breadcrumb';
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Breadcrumb />
         {children}
         <Footer />
+        {process.env.NEXT_PUBLIC_WEBMCP === 'true' && <WebMCP />}
       </body>
     </html>
   );
