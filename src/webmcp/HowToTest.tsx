@@ -3,7 +3,7 @@ export default function HowToTest() {
     <details name="help" className="border-line mt-4 border-t text-sm">
       <summary className="py-3 font-semibold">What you need</summary>
       <p>
-        An assistant that can click on a live page, such as{' '}
+        <strong>Run 1</strong> works with any assistant that can click on a live page, such as{' '}
         <a
           className="text-link"
           href="https://support.claude.com/en/articles/12012173-get-started-with-claude-in-chrome"
@@ -12,16 +12,20 @@ export default function HowToTest() {
         >
           Claude in Chrome
         </a>
-        . The second run also needs a{' '}
+        .
+      </p>
+      <p className="mt-2">
+        <strong>Run 2</strong> needs a recent Chrome and an assistant that can call WebMCP tools.
+        Try the full prompt in Claude Code with{' '}
         <a
           className="text-link"
-          href="https://developer.chrome.com/docs/ai/webmcp"
+          href="https://github.com/mamf92/scretcher#test-with-claude-code"
           target="_blank"
           rel="noreferrer"
         >
-          browser with WebMCP
-        </a>{' '}
-        and an assistant that can use its tools.
+          Chrome DevTools MCP
+        </a>
+        .
       </p>
       <p className="mt-2">
         Check the totals yourself. Results stay in the tab where the test ran, so export them before
