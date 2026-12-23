@@ -19,8 +19,9 @@ for (const native of [true, false]) {
         Object.defineProperty(document, 'modelContext', { value: undefined }),
       );
     await page.goto(origin + '/?demo=1', { waitUntil: 'domcontentloaded' });
-    const toggle = page.getByRole('switch', { name: 'Shopping tools' });
+    const toggle = page.getByRole('combobox', { name: 'Run mode' });
     await toggle.waitFor();
+    if (process.env.CAPTURE && native) await page.screenshot({ path: '/tmp/initial.png' });
     const guide = page.getByText('How to test with Claude or another assistant');
     await guide.click();
     await page.getByRole('link', { name: 'Claude in Chrome extension' }).waitFor();
@@ -44,12 +45,17 @@ for (const native of [true, false]) {
     await button('Copy benchmark prompt').click();
     const prompt = await page.evaluate(() => navigator.clipboard.readText());
     assert.ok(prompt.includes(origin + '/?demo=1'));
-    assert.ok(prompt.includes('Run 1 — UI only') && prompt.includes('Run 2 — WebMCP'));
-    assert.ok(prompt.includes('Gaming Mouse') && prompt.includes('unsupported'));
+    assert.ok(
+      prompt.includes('Run 1 — UI only') &&
+        prompt.includes('Run 2 — Free choice') &&
+        prompt.includes('Run 3 — Tools required'),
+    );
+    assert.ok(prompt.includes('Gaming Mouse') && prompt.includes('WebMCP unavailable'));
     await page.getByText('Benchmark results · 10 verified runs').click();
     await page.getByText('14.44 s').waitFor();
     if (native) {
-      await check(7);
+      await check(2);
+      await page.getByText('Run settings').click();
       await page.getByLabel('Model or tester').fill('Browser trial');
       await page.getByLabel('Shopping task').fill('Find the cheapest headphones.');
       for (const width of [1280, 375, 320]) {
@@ -57,18 +63,20 @@ for (const native of [true, false]) {
         assert.equal(await page.evaluate(() => document.body.scrollWidth), width);
         if (process.env.CAPTURE) await page.screenshot({ path: '/tmp/demo-' + width + '.png' });
       }
-      await toggle.click();
+      assert.equal(await toggle.inputValue(), 'ui');
       await check(2);
       const first = await call('start_timer');
       assert.equal(first.started, (await call('start_timer')).started);
       assert.equal(first.shoppingTools, false);
-      await page.waitForFunction(() => document.querySelector('[role=switch]').disabled);
+      await page.waitForFunction(
+        () => document.querySelector('select[aria-label="Run mode"]').disabled,
+      );
       await page.reload({ waitUntil: 'domcontentloaded' });
       await check(2);
       assert.equal((await call('stop_timer')).shoppingCalls, 0);
       await button('Assistant cannot access tools').click();
       await page.getByText('WebMCP skipped · Assistant cannot access tools').waitFor();
-      await toggle.click();
+      await toggle.selectOption('choice');
       await check(7);
       assert.equal((await call('start_timer')).shoppingTools, true);
       assert.ok((await call('search_products', { query: 'headphones' })).count > 0);
@@ -98,14 +106,26 @@ for (const native of [true, false]) {
       assert.equal(rows[9].calls, 2);
       assert.ok(rows.every((r) => r.enabled && r.model === 'Browser trial'));
       await button('Clear history').click();
-      await page.getByText('Your last 10 times', { exact: false }).waitFor();
+      await page.getByText('Recent runs').waitFor({ state: 'hidden' });
+      await toggle.selectOption('required');
+      await call('start_timer');
+      assert.equal((await call('stop_timer')).requirementMet, false);
+      await call('start_timer');
+      const { products } = await call('search_products', { query: 'Gaming Mouse' });
+      await call('set_cart_quantity', { productId: products[0].productId, quantity: 1 });
+      await call('get_cart');
+      assert.equal((await call('stop_timer')).requirementMet, true);
+      await page.getByText('Tool check passed', { exact: true }).waitFor();
+      await call('start_timer');
+      await call('get_cart', { bad: true });
+      assert.equal((await call('stop_timer')).requirementMet, false);
       await button('Close demo').click();
       await check(5);
       await button('Try the WebMCP timer').click();
-      await check(7);
+      await check(2);
     } else {
       await page.getByText('WebMCP unavailable in this browser').waitFor();
-      assert.equal(await toggle.getAttribute('aria-checked'), 'false');
+      assert.equal(await toggle.inputValue(), 'ui');
     }
     await button('Start timer').click();
     await page.locator('header a[href="/cart"]').click();

@@ -30,7 +30,7 @@ function Panel() {
   const [notice, setNotice] = useState('');
   useCartStore((s) => s.items);
   const cart = cartInfo();
-  const available = shop === 'ready';
+
   const updated = history[0] && history[0].initial !== cart.signature;
   const instructions = benchmarkPrompt(prompt, location.origin + '/?demo=1');
   const checking = timer === 'checking' || shop === 'checking';
@@ -46,32 +46,19 @@ function Panel() {
   async function copy() {
     try {
       await navigator.clipboard.writeText(instructions);
-      setNotice('Copied instructions for your assistant.');
+      setNotice('Copied. Paste into your assistant.');
     } catch {
       setNotice('Clipboard unavailable. Select the instructions below.');
     }
   }
   return (
     <div id="demo-panel" className="bg-surface text-foreground border-line border-b">
-      <div className="shell grid gap-6 py-6 md:grid-cols-2 md:gap-12">
+      <div className="shell grid gap-x-12 gap-y-4 py-5 md:grid-cols-2">
         <section>
-          <h2 className="section-title">Time a shopping task</h2>
-          <p className="text-muted my-3 text-sm">
-            Copy one prompt to run the same task twice, first with the UI and then with WebMCP where
-            supported.
+          <h2 className="font-heading text-3xl font-medium md:text-4xl">Test your AI shopper</h2>
+          <p className="text-muted mt-2 text-sm">
+            Copy the prompt and paste it into an assistant with browser control.
           </p>
-          <HowToTest />
-          <label className="block text-sm font-medium">
-            Model or tester
-            <input
-              className="field mt-1"
-              maxLength={70}
-              placeholder="e.g. Local assistant"
-              value={model}
-              disabled={!!active}
-              onChange={(e) => update({ model: e.target.value })}
-            />
-          </label>
           <label className="mt-3 block text-sm font-medium">
             Shopping task
             <textarea
@@ -96,9 +83,11 @@ function Panel() {
               <Copy size={16} aria-hidden />
               Copy benchmark prompt
             </button>
-            <span className="text-muted text-sm">
-              {cart.count} in cart · {money(cart.total)}
-            </span>
+            {cart.count > 0 && (
+              <span className="text-muted text-sm">
+                {cart.count} in cart · {money(cart.total)}
+              </span>
+            )}
             {cart.count > 0 && (
               <button
                 className="text-link min-h-11 text-sm"
@@ -118,51 +107,61 @@ function Panel() {
           {notice.startsWith('Clipboard') && (
             <p className="wrap-anywhere whitespace-pre-wrap select-all">{instructions}</p>
           )}
-          {updated && (
-            <p className="mt-2 text-sm">
-              Your cart differs from the last starting cart. Restore it for a fair comparison.
-            </p>
+          {updated && cart.count > 0 && (
+            <p className="mt-2 text-sm">Empty the cart before the next run.</p>
           )}
+          <details className="mt-2 text-sm">
+            <summary className="py-2 font-medium">Run settings</summary>
+            <label>
+              Model or tester (optional)
+              <input
+                className="field mt-1"
+                maxLength={70}
+                placeholder="Your assistant can fill this in"
+                value={model}
+                disabled={!!active}
+                onChange={(e) => update({ model: e.target.value })}
+              />
+            </label>
+          </details>
+          <HowToTest />
         </section>
         <section className="min-w-0 text-sm">
-          <h2 className="eyebrow mb-3">Browser tools</h2>
-          <p role="status" className="font-semibold">
-            {timer === 'unavailable'
-              ? 'WebMCP unavailable in this browser'
-              : timer === 'failed' || shop === 'failed'
-                ? 'Tool registration failed'
-                : timer === 'ready'
-                  ? available
-                    ? '5 shopping tools + 2 timer tools registered'
-                    : shop === 'off'
-                      ? '2 timer tools registered · UI only'
-                      : 'Checking shopping tools…'
-                  : 'Checking browser support…'}
+          <h2 className="eyebrow mt-2">One task, three runs</h2>
+          <ol className="my-4 space-y-3">
+            {[
+              ['UI only', 'Shop with clicks and search.'],
+              ['Free choice', 'Let the assistant choose how to shop.'],
+              ['Tools required', 'Shop and check the cart through WebMCP.'],
+            ].map(([title, desc], i) => (
+              <li key={title} className="flex items-center gap-3">
+                <span className="bg-primary text-background grid size-7 shrink-0 place-items-center rounded-full tabular-nums">
+                  {i + 1}
+                </span>
+                <div>
+                  <strong>{title}</strong>
+                  <p className="text-muted">{desc}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p role="status" className="text-muted">
+            {checking
+              ? 'Checking browser…'
+              : timer === 'unavailable'
+                ? 'WebMCP unavailable in this browser. UI only.'
+                : shop === 'failed' || timer === 'failed'
+                  ? 'Tool registration failed. Use UI only.'
+                  : shop === 'ready'
+                    ? 'WebMCP enabled · Assistant access may vary.'
+                    : 'Shopping tools off for UI only.'}
           </p>
-          <p className="text-muted my-2">
-            {timer === 'ready'
-              ? 'Check assistant access before Run 2. If tools are missing, record the reason under Recent runs.'
-              : 'Use the timer buttons for Run 1. Skip Run 2 if WebMCP is unavailable.'}{' '}
-            <a
-              className="text-link"
-              target="_blank"
-              rel="noreferrer"
-              href="https://developer.chrome.com/docs/ai/webmcp"
-            >
-              Chrome setup <ArrowUpRight size={14} className="inline" aria-hidden />
-            </a>
-          </p>
-          {timer === 'ready' && (
-            <p className="text-muted font-mono text-xs leading-5">
-              start_timer · stop_timer
-              {available
-                ? ' · search_products · get_product · get_cart · set_cart_quantity · remove_from_cart'
-                : ''}
-            </p>
-          )}
-          <div className="border-line mt-5 flex flex-wrap items-center justify-between gap-x-3 border-t pt-3">
-            <h2 className="eyebrow">Recent runs</h2>
-            {history.length > 0 && (
+          <Results />
+        </section>
+        {history.length > 0 && (
+          <section className="border-line min-w-0 border-t pt-2 text-sm md:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
+              <h2 className="eyebrow">Recent runs</h2>
               <div className="flex gap-4">
                 <button type="button" className="text-link min-h-11" onClick={exportRuns}>
                   Export JSON
@@ -171,61 +170,65 @@ function Panel() {
                   Clear history
                 </button>
               </div>
-            )}
-          </div>
-          {!history.length && (
-            <p className="text-muted mt-2">
-              Your last 10 times and prompts stay in this tab. Check the cart yourself to verify the
-              result.
-            </p>
-          )}
-          {history[0] && !history[0].enabled && !history[0].skippedWebMCP && !active && (
-            <div className="my-3 flex flex-wrap items-center gap-2">
-              <span>Skip Run 2?</span>
-              {(['failed', 'inaccessible'] as const).map((reason) => (
-                <button
-                  key={reason}
-                  className="text-link min-h-11"
-                  onClick={() =>
-                    update({
-                      history: [{ ...history[0], skippedWebMCP: reason }, ...history.slice(1)],
-                    })
-                  }
-                >
-                  {skipReasons[reason]}
-                </button>
-              ))}
             </div>
-          )}
-          {history.map((r) => (
-            <details key={r.started} className="border-line border-b py-2">
-              <summary className="py-1">
-                <b className="tabular-nums">{format(r.ms)}</b> ·{' '}
-                {r.enabled ? 'Tools on' : 'UI only'} · {r.calls} shopping calls ·{' '}
-                {r.model || 'Unlabeled'}
-                {r.skippedWebMCP && (
-                  <span className="block">WebMCP skipped · {skipReasons[r.skippedWebMCP]}</span>
-                )}
-                {r.enabled && !r.calls && <span className="block">No shopping tool used</span>}
-              </summary>
-              <p className="mt-1 whitespace-pre-wrap">{r.prompt}</p>
-              <p className="text-muted">
-                <time dateTime={new Date(r.started).toISOString()}>
-                  {new Date(r.started).toLocaleString()}
-                </time>{' '}
-                · {r.ms} ms · Started by {r.source}, stopped by {r.stoppedBy}.
-                {!r.available ? ' Tools unavailable at finish.' : ''}
-              </p>
-            </details>
-          ))}
-          <Results />
-        </section>
+            {history[0] && !history[0].required && !history[0].skippedWebMCP && !active && (
+              <div className="my-3 flex flex-wrap items-center gap-2">
+                <span>Can’t run Tools required?</span>
+                {(['failed', 'inaccessible'] as const).map((reason) => (
+                  <button
+                    key={reason}
+                    className="text-link min-h-11"
+                    onClick={() =>
+                      update({
+                        history: [{ ...history[0], skippedWebMCP: reason }, ...history.slice(1)],
+                      })
+                    }
+                  >
+                    {skipReasons[reason]}
+                  </button>
+                ))}
+              </div>
+            )}
+            {history.map((r) => (
+              <details key={r.started} className="border-line border-b py-2 wrap-anywhere">
+                <summary className="py-1">
+                  <b className="tabular-nums">{format(r.ms)}</b> ·{' '}
+                  {r.required
+                    ? 'Tools required'
+                    : r.enabled
+                      ? r.required === undefined
+                        ? 'Tools on'
+                        : 'Free choice'
+                      : 'UI only'}{' '}
+                  · {r.calls} shopping calls · {r.model || 'Unlabeled'}
+                  {r.skippedWebMCP && (
+                    <span className="block">WebMCP skipped · {skipReasons[r.skippedWebMCP]}</span>
+                  )}
+                  {r.required && (
+                    <span className="block">
+                      {r.requirementMet ? 'Tool check passed' : 'Incomplete · Tool check failed'}
+                    </span>
+                  )}
+                  {r.enabled && !r.calls && <span className="block">No shopping tool used</span>}
+                </summary>
+                <p className="mt-1 whitespace-pre-wrap">{r.prompt}</p>
+                <p className="text-muted">
+                  <time dateTime={new Date(r.started).toISOString()}>
+                    {new Date(r.started).toLocaleString()}
+                  </time>{' '}
+                  · {r.ms} ms · Started by {r.source}, stopped by {r.stoppedBy}.
+                  {!r.available ? ' Tools unavailable at finish.' : ''}
+                </p>
+              </details>
+            ))}
+          </section>
+        )}
       </div>
     </div>
   );
 }
 export default function WebMCP() {
-  const { loaded, open, enabled, active, expanded, history, shop, timer } = useDemo();
+  const { loaded, open, enabled, required, active, expanded, history, shop, timer } = useDemo();
   useEffect(hydrate, []);
   useEffect(() => {
     if (!open) return;
@@ -243,7 +246,9 @@ export default function WebMCP() {
             <button
               type="button"
               className="mx-auto flex min-h-11 items-center gap-2 font-medium"
-              onClick={() => update({ open: true, expanded: true, enabled: shop === 'ready' })}
+              onClick={() =>
+                update({ open: true, expanded: true, enabled: false, required: false })
+              }
             >
               <Timer size={16} className="text-accent" aria-hidden />
               Try the WebMCP timer <ArrowUpRight size={15} aria-hidden />
@@ -260,25 +265,22 @@ export default function WebMCP() {
                 WebMCP demo
                 <ChevronDown size={15} aria-hidden />
               </button>
-              <button
-                type="button"
-                role="switch"
-                aria-label="Shopping tools"
-                aria-checked={enabled}
+              <select
+                aria-label="Run mode"
+                className="min-h-10 max-w-full rounded-sm border border-white/40 bg-[#12323c] px-2 text-sm"
+                value={!enabled ? 'ui' : required ? 'required' : 'choice'}
                 disabled={!!active || timer === 'unavailable' || shop === 'checking'}
-                onClick={() => update({ enabled: !enabled })}
-                className="flex min-h-11 items-center gap-2"
+                onChange={(e) =>
+                  update({
+                    enabled: e.target.value !== 'ui',
+                    required: e.target.value === 'required',
+                  })
+                }
               >
-                <span
-                  className={
-                    'flex h-5 w-9 items-center rounded-full p-[3px] ' +
-                    (enabled ? 'bg-accent justify-end' : 'bg-white/60')
-                  }
-                >
-                  <span className="size-3.5 rounded-full bg-[#12323c]" />
-                </span>
-                {enabled ? 'Tools on' : 'UI only'}
-              </button>
+                <option value="ui">1 · UI only</option>
+                <option value="choice">2 · Free choice</option>
+                <option value="required">3 · Tools required</option>
+              </select>
               <div className="flex min-h-14 grow items-center justify-end gap-3 max-sm:justify-between">
                 <Clock started={active?.started} last={history[0]?.ms ?? 0} />
                 {active && <span className="text-xs">{active.calls} calls</span>}
@@ -299,7 +301,12 @@ export default function WebMCP() {
                     aria-label="Close demo"
                     className="icon-button"
                     onClick={() =>
-                      update({ open: false, expanded: false, enabled: timer !== 'unavailable' })
+                      update({
+                        open: false,
+                        expanded: false,
+                        enabled: timer !== 'unavailable',
+                        required: false,
+                      })
                     }
                   >
                     <X size={18} aria-hidden />

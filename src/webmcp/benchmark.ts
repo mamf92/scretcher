@@ -1,17 +1,23 @@
 export function benchmarkPrompt(task: string, url: string) {
-  return `Run a two-part shopping benchmark. Use an interactive browser and keep one tab throughout. Reuse the open Skretcher tab or open ${url}. If you cannot control a browser, report that and stop. Never simulate results or place an order.
+  return `Use an interactive browser to benchmark Skretcher. Reuse the open tab or open ${url}. Stay in one tab. If browser control is unavailable, report that and stop. Never check out, place orders or invent times.
 
-Shopping task for both runs
+Shopping task
 ${task.trim()}
 
-Before timing, wait for Browser tools to finish checking. Enter your model name if known under Model or tester and set Shopping task to the exact task above. Use a fresh demo cart. If it contains unrelated items, ask before clearing them.
+Set Shopping task to the text above. Under Run settings, fill in Model or tester only if blank and you know your name. Leave any existing label alone. Ask before clearing unrelated items.
+
+For each run, return to the homepage with an empty cart (use Empty cart and confirm to remove your previous test items). Select the named Run mode before timing. Click Start timer, complete the identical task, verify the cart and total, then click Stop timer even on failure. Read the newest result under Recent runs. Record the time in milliseconds, total and shopping call count before resetting.
 
 Run 1 — UI only
-Switch Shopping tools off (UI only). Start from the homepage with an empty cart. Click Start timer. Use only visible page controls to complete the task and verify the cart and total. Click Stop timer. Expand the newest run under Recent runs and note the milliseconds, total and shopping call count.
+Shop using visible page controls only.
 
-Run 2 — WebMCP
-If WebMCP is unavailable, report Run 2 as unsupported and leave its time blank. Otherwise turn Shopping tools on before timing. Wait for registration and check that you can actually invoke the shopping tools. If registration fails or you cannot access the tools, select the matching skip reason under Recent runs and stop without timing Run 2.
-Use Empty cart and confirm removal of the Run 1 items. Return to the homepage in the same tab. Verify the cart is empty and Tools on is selected. Click Start timer. Repeat the identical task using native shopping tools such as search_products, set_cart_quantity and get_cart. Verify the total. Click Stop timer. Record the newest run. If a run fails, stop the timer and report the failure. Do not substitute UI shopping for missing tools.
+Run 2 — Free choice
+Choose whichever shopping method you prefer. UI alone is valid. Record what you actually used.
 
-Report both outcomes in a table with model, mode, success, recorded time, shopping calls and cart total. Include any compatibility limitation. Only if both tasks succeeded with matching carts and Run 2 used shopping tools, report percent time saved as 100 × (UI ms − WebMCP ms) / UI ms. Use only recorded times. Note that the second run can benefit from prior knowledge.`;
+Run 3 — Tools required
+Shop exclusively through native WebMCP tools. Use search_products with query to find products, get_product if needed, set_cart_quantity with productId and absolute quantity to update the cart, and get_cart to verify the final total. Always call get_cart before stopping. No UI shopping, direct requests or scripts.
+
+If the browser reports WebMCP unavailable or tool registration fails, skip both tool-enabled modes, report the reason and leave their times blank. If tools are registered but inaccessible to you, you may still use the UI in Free choice. Mark Tools required as skipped using the assistant access option under Recent runs. Never substitute a UI run for Tools required.
+
+Report a table with model, mode, method used, task success, elapsed time, shopping calls and total. Flag incomplete runs. For successful matching carts only, report percent time saved against UI as 100 × (UI ms − run ms) / UI ms. Mention that later runs can benefit from prior knowledge.`;
 }

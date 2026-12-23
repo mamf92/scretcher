@@ -48,7 +48,7 @@ type ModelContext = {
 export function registerTools(
   tools: Tool[],
   status: (state: 'ready' | 'failed' | 'unavailable') => void,
-  onCall?: () => void,
+  onCall?: (name: string) => void | (() => void),
 ) {
   const context = (document as Document & { modelContext?: ModelContext }).modelContext;
   if (!context?.registerTool) {
@@ -68,10 +68,17 @@ export function registerTools(
               execute(input: unknown, execution?: Execution) {
                 if (signal.aborted)
                   return Promise.resolve(JSON.stringify({ error: 'Tool no longer available.' }));
-                onCall?.();
-                return definition.execute(input, {
-                  signal: execution?.signal ? AbortSignal.any([signal, execution.signal]) : signal,
-                });
+                const onSuccess = onCall?.(definition.name);
+                return definition
+                  .execute(input, {
+                    signal: execution?.signal
+                      ? AbortSignal.any([signal, execution.signal])
+                      : signal,
+                  })
+                  .then((result) => {
+                    if (onSuccess && !signal.aborted && !JSON.parse(result).error) onSuccess();
+                    return result;
+                  });
               },
             },
             { signal },

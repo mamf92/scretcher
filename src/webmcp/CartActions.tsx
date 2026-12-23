@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { useCartStore } from '@/store/cartStore';
 import { cartActions, undoChange, type CartChange } from './actions';
-import { useDemo, countCall } from './timer';
+import { useDemo, countCall, recordEdit } from './timer';
 import { discovery } from './discovery';
 import { registerTools } from './register';
 
@@ -26,6 +26,7 @@ export default function CartActions() {
       [
         ...discovery,
         ...cartActions((next) => {
+          recordEdit(next);
           setChange(next);
           setUndone(false);
         }),

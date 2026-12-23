@@ -9,10 +9,14 @@ const sample =
 const run = z.object({
   started: z.number(),
   enabled: z.boolean(),
+  required: z.boolean().optional(),
   model: z.string(),
   prompt: z.string(),
   calls: z.number().int(),
   initial: z.string(),
+  toolBasket: z.string().optional(),
+  verifiedBasket: z.string().optional(),
+  mixed: z.boolean().optional(),
   source: z.enum(['button', 'tool']),
 });
 export const skipReasons = {
@@ -22,6 +26,7 @@ export const skipReasons = {
 } as const;
 const result = run.extend({
   skippedWebMCP: z.enum(['unsupported', 'failed', 'inaccessible']).optional(),
+  requirementMet: z.boolean().optional(),
   ms: z.number(),
   final: z.string(),
   stoppedBy: z.enum(['button', 'tool']),
@@ -30,6 +35,7 @@ const result = run.extend({
 const session = z.object({
   open: z.boolean(),
   enabled: z.boolean(),
+  required: z.boolean().optional(),
   model: z.string(),
   prompt: z.string(),
   active: run.nullable(),
@@ -68,6 +74,7 @@ export function hydrate() {
   useDemo.setState({
     ...saved,
     enabled:
+      (!launch || saved.open) &&
       saved.enabled &&
       Boolean(
         (document as Document & { modelContext?: { registerTool?: unknown } }).modelContext
@@ -78,13 +85,12 @@ export function hydrate() {
     expanded: launch && !saved.active,
   });
 }
-function basket() {
-  const { items } = useCartStore.getState();
+function basket(items = useCartStore.getState().items) {
   return JSON.stringify(items.map((i) => [i.id, i.quantity]).sort());
 }
 type Source = 'button' | 'tool';
 export function start(source: Source) {
-  const { enabled, model, prompt, active, shop, timer } = useDemo.getState();
+  const { enabled, required, model, prompt, active, shop, timer } = useDemo.getState();
   if (active) return { running: true, started: active.started };
   if (timer === 'checking' || shop === 'checking') return { error: 'Checking browser support.' };
   if (enabled && shop !== 'ready')
@@ -92,7 +98,16 @@ export function start(source: Source) {
   const started = Date.now();
   update({
     expanded: false,
-    active: { started, enabled, model, prompt, calls: 0, initial: basket(), source },
+    active: {
+      started,
+      enabled,
+      required: enabled && !!required,
+      model,
+      prompt,
+      calls: 0,
+      initial: basket(),
+      source,
+    },
   });
   return { running: true, started, shoppingTools: enabled };
 }
@@ -106,15 +121,48 @@ export function stop(source: Source) {
       !active.enabled && timer === 'unavailable' ? ('unsupported' as const) : undefined,
     ms,
     final: basket(),
+    requirementMet: active.required
+      ? shop === 'ready' &&
+        !active.mixed &&
+        active.verifiedBasket === basket() &&
+        (active.toolBasket ?? active.initial) === basket()
+      : undefined,
     stoppedBy: source,
     available: !active.enabled || shop === 'ready',
   };
   update({ active: null, expanded: true, history: [done, ...history].slice(0, 10) });
-  return { running: false, elapsedMs: ms, shoppingCalls: done.calls, shoppingTools: done.enabled };
+  return {
+    running: false,
+    elapsedMs: ms,
+    shoppingCalls: done.calls,
+    shoppingTools: done.enabled,
+    requirementMet: done.requirementMet,
+  };
 }
-export function countCall() {
+export function recordEdit({ before, after }: import('./actions').CartChange) {
   const { active } = useDemo.getState();
-  if (active) update({ active: { ...active, calls: active.calls + 1 } });
+  if (!active?.required) return;
+  update({
+    active: {
+      ...active,
+      verifiedBasket: undefined,
+      mixed: active.mixed || basket(before) !== (active.toolBasket ?? active.initial),
+      toolBasket: basket(after),
+    },
+  });
+}
+export function countCall(name: string) {
+  const { active } = useDemo.getState();
+  if (!active) return;
+  update({ active: { ...active, calls: active.calls + 1 } });
+  if (active.required && name === 'get_cart') {
+    const snapshot = basket();
+    return () => {
+      const latest = useDemo.getState().active;
+      if (latest?.started === active.started && snapshot === basket())
+        update({ active: { ...latest, verifiedBasket: snapshot } });
+    };
+  }
 }
 export const timerTools = [
   tool(
