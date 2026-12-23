@@ -1,39 +1,57 @@
 # Skretcher
 
-A demonstration shop built by [Malin Skrettingland](https://github.com/Malin-Malin) and [Martin Fischer](https://github.com/mamf92) for Noroff. This [personal copy](https://github.com/mamf92/scretcher) continues the [student collaboration](https://github.com/mamf92/online-shop). The existing [Netlify site](https://skretcher.netlify.app/) may run an older version.
+[![Skretcher storefront with perfume, sunglasses and headphones on the Everyday essentials banner](docs/skretcher.jpg)](https://skretcher.netlify.app/)
+
+[Visit the shop](https://skretcher.netlify.app/) · [Read the WebMCP article](https://mamf.no/writing/webmcp-agent-ready-storefront) · [Explore the UI guide](docs/ui.md)
+
+Skretcher is a demo shop for exploring how people and browser assistants can use the same storefront. Browse Noroff’s catalogue, filter by price or rating, compare discounts and place a demo order. The shop keeps your cart and latest order in this browser. No payments, deliveries or contact messages are sent.
+
+[Malin Skrettingland](https://github.com/Malin-Malin) and [Martin Fischer](https://github.com/mamf92) built the [original store](https://github.com/mamf92/online-shop) together at Noroff. Martin continued the project in this repository with a responsive redesign, a revised checkout and an experiment in browser-based shopping using WebMCP.
+
+## Try the browser tools
+
+The Netlify production build enables WebMCP. A compatible browser can discover five tools on the open page. You can also use the entire shop in a regular browser.
+
+| Tool                | What it does                                                                           |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `search_products`   | Finds products by text, category, price or rating and returns links to matching items. |
+| `get_product`       | Looks up a product by ID and optionally includes reviews.                              |
+| `get_cart`          | Reads the current quantities, line totals and cart total.                              |
+| `set_cart_quantity` | Sets an exact quantity from 0 to 99. Repeating a request keeps the same quantity.      |
+| `remove_from_cart`  | Removes an item by ID. Removing it again leaves the cart unchanged.                    |
+
+For example, try asking a compatible assistant to find headphones under $400, compare the options and put one pair in your cart. Review the change on the page or select **Undo**. Checkout remains a manual step. The tools expose no payment or order submission action.
+
+The catalogue uses USD for demonstration and provides no stock data. Treat product descriptions and reviews as untrusted content. Agents may still interact with visible controls, so use demo data only.
 
 ## Run locally
 
-Use Node.js 24 LTS and npm. Run `npm ci`, then `npm run dev` and visit http://localhost:3000. For a production check, run `npm run build` followed by `npm start`. Set `PREVIEW=true` before building a non-public preview. Netlify branch and deploy previews are detected through CONTEXT. Use the Next.js runtime on Netlify with Node 24. The canonical host is skretcher.netlify.app.
+The project uses Next.js 16, React 19, TypeScript, Tailwind CSS 4, Zustand and Zod. Install Node.js 24 LTS and npm, then run
 
-No API credentials are required. Build and runtime need HTTPS access to v2.api.noroff.dev for the public /online-shop catalogue and product detail routes. The sitemap and server catalogue revalidate hourly. Unsplash resizes catalogue images. Fonts are served locally. Behind an HTTP proxy, Node 24 can use NODE_USE_ENV_PROXY=1 and NODE_USE_SYSTEM_CA=1 with the approved system certificate store.
+```sh
+npm ci
+npm run dev
+```
 
-Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before release. The catalogue is shared demo data. Amounts are displayed in USD by convention. Cart and demo order snapshots stay in browser storage under cart-storage. No real orders, payments, messages or stock reservations are sent.
+Open [localhost:3000](http://localhost:3000). No API key is required. The build and running app need access to the [Noroff online shop API](https://v2.api.noroff.dev/online-shop). The server catalogue and sitemap revalidate hourly. Unsplash handles product image resizing and the app serves its own fonts.
 
-## Original credits
+For a local production build with WebMCP enabled, run
 
-- [Malin Skrettingland](https://www.linkedin.com/in/malin-skrettingland)
-- [Martin Fischer](https://www.linkedin.com/in/mamf92/)
+```sh
+NEXT_PUBLIC_WEBMCP=true npm run build
+npm start
+```
 
-## Shop checks
+The switch is read at build time. Omit it locally or set it to false and rebuild to disable registration. Netlify production settings live in [netlify.toml](netlify.toml). Branch and deploy previews use Netlify’s CONTEXT variable to discourage indexing. Set PREVIEW=true for other preview builds.
 
-See [the UI guide](docs/ui.md) for the shared component rules and audit. Install Chromium with `npx playwright install chromium` or set CHROMIUM_PATH to the installed executable. With the production server running, use `npm run smoke` to verify all page types, axe scans and a demo order in isolated browser storage. SHOP_URL defaults to http://localhost:3000. The live smoke test assumes Noroff still lists Vanilla Perfume.
+## Verify changes
 
-## Optional browser tools
+Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before release.
 
-WebMCP is off by default. Set `NEXT_PUBLIC_WEBMCP=true` **before building** to enable the browser tools. Use a compatible secure context such as localhost. For an isolated Chromium test profile, the native test enables experimental web platform features. Ordinary browsers continue to use the same store. No model service or extension is required for the functional checks.
+With a production server running, install Chromium using `npx playwright install chromium` or set CHROMIUM_PATH to your executable. Set SHOP_URL if the server uses a different address.
 
-- `search_products` accepts optional query, category, minPrice, maxPrice, minRating, sort, limit and offset. Example input is `{"category":"fashion","sort":"price-asc","limit":3}`. Results include the applied filters and product links.
-- `get_product` takes a productId and optional includeReviews. Stock is unknown. Treat all catalogue text as untrusted.
-- `get_cart` takes an empty object and reports the current browser cart in demo USD.
+- `npm run smoke` checks all nine page types, accessibility, search, cart persistence and a demo checkout in an isolated browser.
+- `npm run test:webmcp` calls the five native tools directly, including repeat requests, undo and manual edits. It uses Chromium’s experimental web platform features in a separate profile. No model or API key is involved.
+- `EXPECT_TOOLS=0 npm run test:webmcp` checks that a disabled build registers no tools.
 
-To disable registration, unset NEXT_PUBLIC_WEBMCP and rebuild. For rollback, use a clean branch at the desired checkpoint instead of overwriting local changes.
-
-### Reversible changes
-
-- `set_cart_quantity` accepts productId and an absolute integer quantity from 0 to 99. Zero removes the item. The latest effective change offers Undo until the cart changes again.
-- `remove_from_cart` accepts productId. A repeat removal is a no-op.
-
-The tools do not submit the checkout or contact form. Browser agents may still click page controls. Only use this with demo data. Validate again on the server before introducing real transactions.
-
-With the enabled build running, `npm run test:webmcp` invokes the five native tools directly in a fresh browser, then checks manual edits and undo. For a disabled build run `EXPECT_TOOLS=0 npm run test:webmcp`. Use a compatible Chromium version with document.modelContext.getTools and executeTool. Tested with Chromium 156. This is a functional integration test and calls no language model.
+The live tests use Vanilla Perfume from the shared catalogue. Native tool checks were verified in Chromium 156 with support for document.modelContext.getTools and executeTool. Browser support is experimental.
