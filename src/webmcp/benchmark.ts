@@ -1,23 +1,67 @@
-export function benchmarkPrompt(task: string, url: string) {
-  return `Use an interactive browser to benchmark Skretcher. Reuse the open tab or open ${url}. Stay in one tab. If browser control is unavailable, report that and stop. Never check out, place orders or invent times.
+// For an assistant that already controls the tab with the demo open.
+export function tabPrompt(task: string) {
+  return `Time yourself doing the same shopping task twice on this page: first without WebMCP tools, then with them.
 
-Shopping task
+Task
 ${task.trim()}
 
-Set Shopping task to the text above. Under Run settings, fill in Model or tester only if blank and you know your name. Leave any existing label alone. Ask before clearing unrelated items.
+Run 1: WebMCP off
+1. Start on the homepage with an empty cart. Ask me before removing items you did not add.
+2. Set Run mode to UI only.
+3. Click Start timer.
+4. Do the task using only the visible page.
+5. Click Stop timer.
 
-For each run, return to the homepage with an empty cart (use Empty cart and confirm to remove your previous test items). Select the named Run mode before timing. Click Start timer, complete the identical task, verify the cart and total, then click Stop timer even on failure. Read the newest result under Recent runs. Record the time in milliseconds, total and shopping call count before resetting.
+Run 2: WebMCP on
+1. Empty the cart and return to the homepage.
+2. Set Run mode to Tools required.
+3. Click Start timer.
+4. Do the same task using only the WebMCP shopping tools. Finish by calling get_cart to check the total.
+5. Click Stop timer.
 
-Run 1 — UI only
-Shop using visible page controls only.
+Report both times from Recent runs, both cart totals and which run was faster. Stop the timer even if a run fails. If you cannot use the WebMCP tools, skip run 2 and tell me why. Never check out or make up a time.`;
+}
 
-Run 2 — Free choice
-Choose whichever shopping method you prefer. UI alone is valid. Record what you actually used.
+// For an assistant that starts elsewhere and has to open the demo itself.
+export function appPrompt(task: string, url: string) {
+  return `Test how fast you can shop on Skretcher, a demo shop, with and without WebMCP tools. WebMCP lets a web page offer tools directly to an AI assistant. You will do one task twice and time each run with the timer on the page.
 
-Run 3 — Tools required
-Shop exclusively through native WebMCP tools. Use search_products with query to find products, get_product if needed, set_cart_quantity with productId and absolute quantity to update the cart, and get_cart to verify the final total. Always call get_cart before stopping. No UI shopping, direct requests or scripts.
+Before you start
+- You need a browser you can control: one built in, one in the cloud or a connected browser extension. Reading the page through web search or fetch is not enough. If you cannot click on a live page, tell me and stop.
+- Open ${url} and stay in that one tab. The timer, cart and results belong to it.
+- If the demo panel is closed, open it with the WebMCP demo button at the top.
+- Set the Shopping task field to the task below. Under Run settings, fill in Model or tester with your model name if you know it.
 
-If the browser reports WebMCP unavailable or tool registration fails, skip both tool-enabled modes, report the reason and leave their times blank. If tools are registered but inaccessible to you, you may still use the UI in Free choice. Mark Tools required as skipped using the assistant access option under Recent runs. Never substitute a UI run for Tools required.
+Task
+${task.trim()}
 
-Report a table with model, mode, method used, task success, elapsed time, shopping calls and total. Flag incomplete runs. For successful matching carts only, report percent time saved against UI as 100 × (UI ms − run ms) / UI ms. Mention that later runs can benefit from prior knowledge.`;
+Run 1: WebMCP off
+1. Start on the homepage with an empty cart. Ask me before removing items you did not add.
+2. Set Run mode to UI only.
+3. Click Start timer.
+4. Do the task using only the visible page controls. Check the cart and total.
+5. Click Stop timer.
+6. Note the time in milliseconds and the cart total from the newest entry under Recent runs.
+
+Run 2: WebMCP on
+1. Open the demo panel, choose Empty cart and confirm. Return to the homepage.
+2. Set Run mode to Tools required.
+3. Click Start timer.
+4. Do the same task using only the native WebMCP tools on the page:
+   - search_products with query finds products.
+   - get_product looks one up if you need more detail.
+   - set_cart_quantity with productId and quantity updates the cart.
+   - get_cart checks the final total. Always call it last.
+   Do not shop through the page, scripts or direct requests in this run.
+5. Click Stop timer.
+6. Note the time, cart total, number of shopping calls and whether the tool check passed.
+
+If run 2 is not possible
+The page may say WebMCP is unavailable, or you may have no way to call its tools. Skip run 2, leave its time blank and tell me which it was. Never replace it with a second UI run.
+
+Report
+Give me a table with your model name, run, success, time, cart total and shopping calls. If both runs succeeded with the same cart, add the percent time saved: 100 × (run 1 − run 2) / run 1. Add a sentence or two on how each run went, and mention that run 2 may benefit from practice.
+
+Rules
+Stop the timer even if a run fails. Use only times shown on the page and never estimate one. Never check out or place an order.`;
 }
