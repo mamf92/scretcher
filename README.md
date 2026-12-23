@@ -44,6 +44,8 @@ npm start
 
 The switch is read at build time. Omit it locally or set it to false and rebuild to disable registration. Netlify production settings live in [netlify.toml](netlify.toml). Branch and deploy previews use Netlify’s CONTEXT variable to discourage indexing. Set PREVIEW=true for other preview builds.
 
+The production site sends a Chrome origin trial token, so supported Chrome versions enable WebMCP without a flag. The token lives in [origin-trial.ts](src/webmcp/origin-trial.ts), covers only `https://skretcher.netlify.app` and expires on 25 May 2027. Local builds and deploy previews still need the Chrome flag `chrome://flags/#enable-webmcp-testing`.
+
 ## Verify changes
 
 Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before release.
@@ -65,5 +67,15 @@ The demo registers `start_timer` and `stop_timer` in all three modes when WebMCP
 The page checks browser support before timing. A completed UI trial in an unsupported browser records a skipped WebMCP run without assigning it a time. If registration fails or the assistant cannot access registered tools, select the reason under Recent runs. Export JSON preserves these outcomes. The published results cover ten separate controlled trials from the earlier two-mode benchmark. Repeating a task in one conversation can give the second run an advantage.
 
 The last ten runs include elapsed wall time, model label, prompt and shopping tool invocation count, including attempts that return errors. They stay in the tab. A zero count means the assistant did not call the shopping tools during the timed interval. Compare the final cart manually, then restore the same starting cart before switching modes. The demo does not measure token usage, verify model identity or grade success.
+
+### Test with Claude Code
+
+A browser with WebMCP is not enough for the tools run. The assistant must also be able to call the page's tools. Chrome DevTools MCP has experimental support for this. It needs Chrome 150 or later. Add it, then start a new Claude Code session and paste the full prompt.
+
+```sh
+claude mcp add chrome-devtools --scope user -- npx -y chrome-devtools-mcp@latest --categoryExperimentalWebmcp --chromeArg=--enable-features=WebMCP
+```
+
+### Run the timer test
 
 Use `npm run test:timer` against an enabled local production server. Set SHOP_URL to its origin and CHROMIUM_PATH if needed.
