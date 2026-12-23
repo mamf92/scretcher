@@ -1,172 +1,59 @@
 'use client';
 
-import { getProductById } from '@/components/features/products/services/product-service';
+import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import type { Product } from '@/types/product';
 
-const ROUTE_LABELS: Record<string, string> = {
+const labels: Record<string, string> = {
   about: 'About',
   cart: 'Cart',
-  categories: 'Category',
+  categories: 'Categories',
   checkout: 'Checkout',
   contact: 'Contact',
-  products: 'Products',
-  success: 'Success',
+  success: 'Order summary',
 };
 
-function formatSegment(segment: string) {
-  return decodeURIComponent(segment)
-    .replace(/[-_]+/g, ' ')
-    .replace(/\b\w/g, (character) => character.toUpperCase());
-}
-
-type ProductBreadcrumbInfo = {
-  id: string;
-  title: string;
-  category?: string;
-};
-
-interface BreadcrumbProps {
-  placement?: 'global' | 'banner';
-}
-
-function buildCrumbs(segments: string[], productInfo?: ProductBreadcrumbInfo) {
-  if (segments[0] === 'categories' && segments.length === 2) {
-    return [
-      {
-        href: '/categories',
-        label: ROUTE_LABELS.categories,
-      },
-      {
-        href: `/${segments.join('/')}`,
-        label: formatSegment(segments[1]),
-      },
-    ];
-  }
-
-  if (segments[0] === 'products' && segments.length === 2) {
-    const productId = segments[1];
-
-    if (productInfo?.category) {
-      return [
-        {
-          href: '/categories',
-          label: ROUTE_LABELS.categories,
-        },
-        {
-          href: `/categories/${productInfo.category}`,
-          label: formatSegment(productInfo.category),
-        },
-        {
-          href: `/products/${productId}`,
-          label: productInfo.title,
-        },
-      ];
-    }
-
-    return [
-      {
-        href: `/products/${productId}`,
-        label: productInfo?.title || 'Product',
-      },
-    ];
-  }
-
-  return segments.map((segment, index) => ({
-    href: `/${segments.slice(0, index + 1).join('/')}`,
-    label: ROUTE_LABELS[segment] ?? formatSegment(segment),
-  }));
-}
-
-export default function Breadcrumb({ placement = 'global' }: BreadcrumbProps) {
-  const pathname = usePathname();
-  const segments = pathname.split('/').filter(Boolean);
-  const [productInfo, setProductInfo] = useState<ProductBreadcrumbInfo>();
-  const isProductRoute = segments[0] === 'products' && segments.length === 2;
-  const isCategoryRoute = segments[0] === 'categories' && segments.length === 2;
-  const productId = isProductRoute ? segments[1] : undefined;
-
-  useEffect(() => {
-    if (!productId) {
-      return;
-    }
-
-    const resolvedProductId = productId;
-    let isActive = true;
-
-    async function loadProductTitle() {
+export default function Breadcrumb({ product }: { product?: Product }) {
+  const path = usePathname();
+  const [section, slug] = path.split('/').slice(1);
+  if (!product && !Object.hasOwn(labels, section)) return null;
+  const parts = [{ href: '/', label: 'Home' }];
+  if (product) {
+    parts.push({ href: '/categories', label: 'Categories' });
+    const tag = product.tags[0];
+    if (tag)
+      parts.push({ href: '/categories/' + encodeURIComponent(tag.toLowerCase()), label: tag });
+    parts.push({ href: path, label: product.title });
+  } else {
+    parts.push({ href: '/' + section, label: labels[section] });
+    if (slug) {
+      let label = slug;
       try {
-        const response = await getProductById(resolvedProductId);
-
-        if (isActive) {
-          setProductInfo({
-            id: resolvedProductId,
-            title: response.data.title,
-            category: response.data.tags[0],
-          });
-        }
+        label = decodeURIComponent(slug);
       } catch {
-        // Leave the fallback label in place when the lookup fails.
+        /* Keep malformed routes readable. */
       }
+      parts.push({ href: path, label: slug === 'success' ? labels.success : label });
     }
-
-    loadProductTitle();
-
-    return () => {
-      isActive = false;
-    };
-  }, [productId]);
-
-  if (segments.length === 0) {
-    return null;
   }
-
-  if (placement === 'global' && isCategoryRoute) {
-    return null;
-  }
-
-  if (placement === 'banner' && !isCategoryRoute) {
-    return null;
-  }
-
-  const resolvedProductInfo = productInfo?.id === productId ? productInfo : undefined;
-  const crumbs = buildCrumbs(segments, resolvedProductInfo);
-
   return (
-    <nav
-      aria-label="Breadcrumb"
-      className="border-secondary-brown/20 bg-background border-b px-4 py-3 sm:px-6 md:px-[5%] lg:px-[10%]"
-    >
-      <ol className="font-body text-muted mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 text-sm">
-        <li>
-          <Link href="/" className="text-secondary hover:text-primary transition-colors">
-            Home
-          </Link>
-        </li>
-        {crumbs.map((crumb, index) => {
-          const isCurrent = index === crumbs.length - 1;
-
-          return (
-            <li key={crumb.href} className="flex items-center gap-2">
-              <span aria-hidden="true" className="text-muted-brown">
-                /
+    <nav aria-label="Breadcrumb" className="shell pt-5">
+      <ol className="text-muted flex flex-wrap items-center gap-x-2 text-sm">
+        {parts.map(({ href, label }, index) => (
+          <li key={href} className="flex min-h-7 min-w-0 items-center gap-2">
+            {index > 0 && <ChevronRight size={14} aria-hidden className="shrink-0" />}
+            {index === parts.length - 1 ? (
+              <span className="text-foreground first-letter:uppercase" aria-current="page">
+                {label}
               </span>
-              {isCurrent ? (
-                <span aria-current="page" className="text-heading-color font-medium">
-                  {crumb.label}
-                </span>
-              ) : (
-                <Link
-                  href={crumb.href}
-                  className="text-secondary hover:text-primary transition-colors"
-                >
-                  {crumb.label}
-                </Link>
-              )}
-            </li>
-          );
-        })}
+            ) : (
+              <Link className="first-letter:uppercase hover:underline" href={href}>
+                {label}
+              </Link>
+            )}
+          </li>
+        ))}
       </ol>
     </nav>
   );

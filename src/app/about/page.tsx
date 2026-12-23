@@ -2,8 +2,7 @@ import About from '@/components/features/about';
 
 export default function AboutPage() {
   return (
-    <main className="mx-auto w-full">
-      <h1 className="font-hero text-muted-brown mt-6 p-6 text-center text-4xl">About</h1>
+    <main id="main" tabIndex={-1} className="shell page">
       <About />
     </main>
   );

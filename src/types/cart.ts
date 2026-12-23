@@ -11,5 +11,5 @@ export type CartStore = {
   removeItem: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
-  setOrderSummary: (items: CartItem[]) => void;
+  checkout: () => boolean;
 };

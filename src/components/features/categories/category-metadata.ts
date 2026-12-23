@@ -6,7 +6,7 @@ export interface CategoryDetails {
   name: string;
 }
 
-const DEFAULT_CATEGORY_IMAGE = '/images/HeroImage.jpg';
+const DEFAULT_CATEGORY_IMAGE = '/images/collection.webp';
 
 const KNOWN_CATEGORIES: Record<string, CategoryDetails> = {
   fashion: {
@@ -34,9 +34,7 @@ const KNOWN_CATEGORIES: Record<string, CategoryDetails> = {
 export const FEATURED_CATEGORY_SLUGS = ['fashion', 'shoes', 'electronics', 'beauty'] as const;
 
 export function formatCategoryName(category: string) {
-  return decodeURIComponent(category)
-    .replace(/[-_]+/g, ' ')
-    .replace(/\b\w/g, (character) => character.toUpperCase());
+  return category.replace(/[-_]+/g, ' ').replace(/\b\w/g, (character) => character.toUpperCase());
 }
 
 export function getCategoryDetails(category: string): CategoryDetails {

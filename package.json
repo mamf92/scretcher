@@ -10,7 +10,8 @@
     "format": "prettier --write .",
     "prepare": "husky",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "smoke": "node tests/smoke.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",

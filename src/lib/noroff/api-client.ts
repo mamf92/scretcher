@@ -1,3 +1,4 @@
+import { cache } from 'react';
 const BASE_URL = 'https://v2.api.noroff.dev';
 
 export interface ApiError {
@@ -29,28 +30,21 @@ async function apiClient<T = unknown>(endpoint: string): Promise<T> {
     next: { revalidate: 3600 },
   };
 
-  try {
-    const response = await fetch(BASE_URL + endpoint, config);
-
-    if (!response.ok) {
-      let errorData: ApiError;
-      try {
-        errorData = await response.json();
-      } catch {
-        errorData = {
-          statusCode: response.status,
-          status: response.statusText,
-          errors: [{ message: 'Failed to parse error response' }],
-        };
-      }
-      throw new ApiClientError(errorData, response.status);
-    }
-
-    return await response.json();
-  } catch (error) {
-    if (error instanceof ApiClientError) throw error;
-    throw error;
+  const response = await fetch(BASE_URL + endpoint, config);
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new ApiClientError(
+      {
+        statusCode: response.status,
+        errors: Array.isArray(payload?.errors)
+          ? payload.errors
+          : [{ message: response.statusText }],
+      },
+      response.status,
+    );
   }
+  return response.json();
 }
 
-export const get = <T = unknown>(endpoint: string) => apiClient<T>(endpoint);
+// Deduplicate metadata and page requests within the same server render.
+export const get = cache(apiClient);

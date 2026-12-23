@@ -23,6 +23,8 @@ export default async function Layout({ children, params }: Props & { children: R
     '@type': 'BreadcrumbList',
     itemListElement: [
       ['Home', '/'],
+      ['Categories', '/categories'],
+      ...(p.tags.length ? [[p.tags[0], '/categories/' + encodeURIComponent(p.tags[0])]] : []),
       [p.title, '/products/' + p.id],
     ].map(([name, path], i) => ({
       '@type': 'ListItem',

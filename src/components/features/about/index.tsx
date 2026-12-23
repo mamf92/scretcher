@@ -1,51 +1,53 @@
 import Image from 'next/image';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 
 export default function About() {
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-10">
-      <div className="mb-10 flex flex-col items-center gap-8 md:flex-row">
-        <div className="px-4 md:w-1/2">
-          <p className="mb-4">
-            Skretcher is a project created by two second-year Front-End Development students at
-            Noroff. The name Skretcher is a combination of our last names, reflecting the
-            collaboration behind the project.
+    <article className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+      <div className="max-w-xl">
+        <p className="eyebrow mb-4">Our story</p>
+        <h1 className="page-title">About Skretcher</h1>
+        <p className="font-heading my-6 text-2xl leading-snug text-balance sm:text-3xl">
+          A second-year project at Noroff became a place to try new ways to shop.
+        </p>
+        <div className="text-muted space-y-4 leading-relaxed">
+          <p>
+            Malin Skrettingland and Martin Fischer built the original shop while studying front-end
+            development together. They combined their surnames to give Skretcher its name.
           </p>
-          <p className="mb-4">
-            Martin Fischer and Malin Skrettingland are both passionate about building functional and
-            user-friendly web solutions. With a shared interest in development and design, we work
-            together to create structured, scalable, and intuitive digital experiences.
+          <p>
+            Here you can explore the Noroff catalogue, compare prices and try the full checkout
+            without spending a cent.
+          </p>
+          <p>
+            In this version, your cart stays in this browser. No payment or delivery details are
+            needed.
           </p>
         </div>
+        <Link className="button mt-8" href="/#shop">
+          Explore the shop <ArrowRight size={18} aria-hidden="true" />
+        </Link>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-5" aria-hidden="true">
         <Image
           src="/images/MoodImage.jpg"
-          alt="Mood Image"
-          width={600}
-          height={400}
-          className="h-auto w-full max-w-150 object-cover md:w-[45%] md:max-w-none md:shrink-0"
+          alt=""
+          loading="eager"
+          width={640}
+          height={800}
+          sizes="(min-width:1024px) 25vw, 50vw"
+          className="aspect-[2/3] w-full rounded-sm object-cover"
         />
-      </div>
-      <div className="mb-10 flex flex-col items-center gap-8 md:flex-row-reverse">
-        <div className="px-4 md:w-1/2">
-          <p className="mb-4">
-            In this project, we have focused on building a clear and well-organised platform, with
-            attention to functionality, reusable components, scalability, and the use of dark design
-            patterns as part of the concept. The goal has been to create a system that is both
-            technically structured and easy to navigate.
-          </p>
-          <p className="mb-4">
-            Skretcher is still a work in progress and not yet a finished product. We see it as an
-            evolving project and look forward to continuing to develop and improve it as we move
-            forward in our studies.
-          </p>
-        </div>
         <Image
           src="/images/MoodImage02.jpg"
-          alt="Mood Image"
-          width={600}
-          height={400}
-          className="h-auto w-full max-w-150 object-cover md:w-[45%] md:max-w-none md:shrink-0"
+          alt=""
+          width={2592}
+          height={3872}
+          sizes="(min-width:1024px) 25vw, 50vw"
+          className="mt-12 aspect-[2/3] w-full rounded-sm object-cover sm:mt-20"
         />
       </div>
-    </div>
+    </article>
   );
 }

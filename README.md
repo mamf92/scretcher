@@ -14,3 +14,7 @@ Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` before r
 
 - [Malin Skrettingland](https://www.linkedin.com/in/malin-skrettingland)
 - [Martin Fischer](https://www.linkedin.com/in/mamf92/)
+
+## Shop checks
+
+See [the UI guide](docs/ui.md) for the shared component rules and audit. Install Chromium with `npx playwright install chromium` or set CHROMIUM_PATH to the installed executable. With the production server running, use `npm run smoke` to verify all page types, axe scans and a demo order in isolated browser storage. SHOP_URL defaults to http://localhost:3000. The live smoke test assumes Noroff still lists Vanilla Perfume.

@@ -9,7 +9,9 @@ interface ProductGridProps {
 
 export default function ProductGrid({ products, className }: ProductGridProps) {
   return (
-    <div className={`grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 ${className ?? ''}`}>
+    <div
+      className={`grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-6 ${className ?? ''}`}
+    >
       {products.map((product) => (
         <Thumbnail key={product.id} product={product} />
       ))}

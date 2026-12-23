@@ -15,14 +15,14 @@ export function pageMeta(
   path: string,
   title: string,
   description: string,
-  image = '/images/HeroImage.jpg',
+  image = '/images/collection.webp',
   hidden = false,
 ): Metadata {
   const url = origin + path;
   const cover =
-    trustedImage(image) || image.startsWith('/images/') ? image : '/images/HeroImage.jpg';
+    trustedImage(image) || image.startsWith('/images/') ? image : '/images/collection.webp';
   return {
-    title,
+    title: { absolute: title + ' | Skretcher' },
     description,
     alternates: { canonical: url },
     robots: preview || hidden ? { index: false, follow: !preview } : undefined,

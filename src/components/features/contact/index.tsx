@@ -1,12 +1,21 @@
+import Link from 'next/link';
 import ContactForm from './contact-form';
 
 export default function ContactSection() {
   return (
-    <section className="mx-auto flex max-w-[70%] flex-col items-center justify-center py-16 sm:max-w-75 md:max-w-lg">
-      <div className="container flex flex-col items-center justify-center">
-        <h1 className="font-hero text-accent mb-4 text-3xl tracking-wide">Contact Us</h1>
-        <ContactForm />
+    <div className="grid items-start gap-8 lg:grid-cols-[2fr_3fr] lg:gap-16">
+      <div>
+        <p className="eyebrow mb-4">Demo shop</p>
+        <h1 className="page-title">Contact us</h1>
+        <p className="text-muted mt-5 max-w-md leading-relaxed">
+          Try writing a message about a product or an order. Use sample details only. This form
+          checks your entries in the browser and never sends them.
+        </p>
+        <Link href="/about" className="text-link mt-5 inline-block">
+          About Skretcher
+        </Link>
       </div>
-    </section>
+      <ContactForm />
+    </div>
   );
 }
