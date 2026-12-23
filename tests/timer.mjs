@@ -21,6 +21,10 @@ for (const native of [true, false]) {
     await page.goto(origin + '/?demo=1', { waitUntil: 'domcontentloaded' });
     const toggle = page.getByRole('switch', { name: 'Shopping tools' });
     await toggle.waitFor();
+    const guide = page.getByText('How to test with Claude or another assistant');
+    await guide.click();
+    await page.getByRole('link', { name: 'Claude in Chrome extension' }).waitFor();
+    await guide.click();
     const check = async (n) =>
       page.waitForFunction(
         async (count) => (await document.modelContext.getTools()).length === count,
@@ -63,9 +67,28 @@ for (const native of [true, false]) {
       assert.equal(done.shoppingCalls, 2);
       assert.ok(done.elapsedMs >= 0);
       await call('stop_timer');
-      await page.locator('aside summary').first().waitFor();
-      assert.equal(await page.locator('aside summary').count(), 2);
+      await page.locator('aside summary').filter({ hasText: 'shopping calls' }).first().waitFor();
+      assert.equal(
+        await page.locator('aside summary').filter({ hasText: 'shopping calls' }).count(),
+        2,
+      );
+      for (let i = 0; i < 9; i++) {
+        await call('start_timer');
+        await call('stop_timer');
+      }
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await check(7);
+      const download = page.waitForEvent('download');
+      await button('Export JSON').click();
+      const file = await download;
+      const rows = JSON.parse(
+        await (await import('node:fs/promises')).readFile(await file.path(), 'utf8'),
+      );
+      assert.equal(rows.length, 10);
+      assert.equal(rows[9].calls, 2);
+      assert.ok(rows.every((r) => r.enabled && r.model === 'Browser trial'));
       await button('Clear history').click();
+      await page.getByText('Your last 10 times', { exact: false }).waitFor();
       await button('Close demo').click();
       await check(5);
       await button('Try the WebMCP timer').click();
@@ -78,7 +101,7 @@ for (const native of [true, false]) {
     await page.locator('header a[href="/cart"]').click();
     await page.waitForURL('**/cart');
     await button('Stop timer').click();
-    await page.locator('aside summary').first().waitFor();
+    await page.locator('aside summary').filter({ hasText: 'shopping calls' }).first().waitFor();
     assert.deepEqual(errors, []);
     console.log(
       native

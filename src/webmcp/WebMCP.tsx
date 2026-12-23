@@ -4,6 +4,7 @@ import { Timer, ChevronDown, Copy, X, ArrowUpRight } from 'lucide-react';
 import { registerTools } from './register';
 import { useCartStore } from '@/store/cartStore';
 import { useDemo, start, stop, hydrate, timerTools, update, cartInfo } from './timer';
+import HowToTest from './HowToTest';
 import { money } from '@/lib/pricing';
 
 function format(ms: number) {
@@ -30,14 +31,20 @@ function Panel() {
   const cart = cartInfo();
   const available = shop === 'ready';
   const updated = history[0] && history[0].initial !== cart.signature;
-  const instructions =
-    'In this tab, ' +
-    (timer === 'ready' ? 'call start_timer' : 'click Start timer') +
-    ' before shopping. ' +
-    prompt +
-    ' ' +
-    (timer === 'ready' ? 'Call stop_timer' : 'Click Stop timer') +
-    ' after completing the task and before replying. Do not place an order.';
+  const instructions = [
+    'Stay in the current Skretcher tab. Before shopping, call start_timer if available or click Start timer. Use the shopping tools if useful, otherwise use the page.',
+    prompt.trim(),
+    'Do not place an order. When finished, call stop_timer if available or click Stop timer, then report the result. Use only one timer method per step.',
+  ].join(' ');
+  function exportRuns() {
+    const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'skretcher-runs.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   async function copy() {
     try {
       await navigator.clipboard.writeText(instructions);
@@ -55,6 +62,7 @@ function Panel() {
             Use your own browser assistant or try it by hand. Repeat with the same prompt and
             starting cart.
           </p>
+          <HowToTest />
           <label className="block text-sm font-medium">
             Model or tester
             <input
@@ -133,7 +141,7 @@ function Panel() {
           </p>
           <p className="text-muted my-2">
             {timer === 'ready'
-              ? 'Your assistant needs access to WebMCP in this tab. Paste the copied prompt into that assistant.'
+              ? 'Paste the copied prompt into a browser assistant. If it cannot see these tools, it can use the buttons instead.'
               : 'Use the timer buttons in UI only mode. For native tools, open this page in a WebMCP-enabled browser.'}{' '}
             <a
               className="text-link"
@@ -152,12 +160,17 @@ function Panel() {
                 : ''}
             </p>
           )}
-          <div className="border-line mt-5 flex items-center justify-between border-t pt-3">
+          <div className="border-line mt-5 flex flex-wrap items-center justify-between gap-x-3 border-t pt-3">
             <h2 className="eyebrow">Recent runs</h2>
             {history.length > 0 && (
-              <button className="text-link min-h-11" onClick={() => update({ history: [] })}>
-                Clear history
-              </button>
+              <div className="flex gap-4">
+                <button type="button" className="text-link min-h-11" onClick={exportRuns}>
+                  Export JSON
+                </button>
+                <button className="text-link min-h-11" onClick={() => update({ history: [] })}>
+                  Clear history
+                </button>
+              </div>
             )}
           </div>
           {!history.length && (
@@ -175,7 +188,10 @@ function Panel() {
               </summary>
               <p className="mt-1 whitespace-pre-wrap">{r.prompt}</p>
               <p className="text-muted">
-                Started by {r.source}, stopped by {r.stoppedBy}.
+                <time dateTime={new Date(r.started).toISOString()}>
+                  {new Date(r.started).toLocaleString()}
+                </time>{' '}
+                · {r.ms} ms · Started by {r.source}, stopped by {r.stoppedBy}.
                 {!r.available ? ' Tools unavailable at finish.' : ''}
               </p>
             </details>
