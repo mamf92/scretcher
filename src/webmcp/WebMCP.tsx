@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { Timer, ChevronDown, Copy, X, ArrowUpRight } from 'lucide-react';
 import { registerTools } from './register';
 import { useCartStore } from '@/store/cartStore';
-import { useDemo, start, stop, hydrate, timerTools, update, cartInfo } from './timer';
-import HowToTest from './HowToTest';
+import { useDemo, start, stop, hydrate, timerTools, update, cartInfo, skipReasons } from './timer';
+import { benchmarkPrompt } from './benchmark';
+import HowToTest, { Results } from './HowToTest';
 import { money } from '@/lib/pricing';
 
 function format(ms: number) {
@@ -31,11 +32,8 @@ function Panel() {
   const cart = cartInfo();
   const available = shop === 'ready';
   const updated = history[0] && history[0].initial !== cart.signature;
-  const instructions = [
-    'Stay in the current Skretcher tab. Before shopping, call start_timer if available or click Start timer. Use the shopping tools if useful, otherwise use the page.',
-    prompt.trim(),
-    'Do not place an order. When finished, call stop_timer if available or click Stop timer, then report the result. Use only one timer method per step.',
-  ].join(' ');
+  const instructions = benchmarkPrompt(prompt, location.origin + '/?demo=1');
+  const checking = timer === 'checking' || shop === 'checking';
   function exportRuns() {
     const blob = new Blob([JSON.stringify(history, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -59,8 +57,8 @@ function Panel() {
         <section>
           <h2 className="section-title">Time a shopping task</h2>
           <p className="text-muted my-3 text-sm">
-            Use your own browser assistant or try it by hand. Repeat with the same prompt and
-            starting cart.
+            Copy one prompt to run the same task twice, first with the UI and then with WebMCP where
+            supported.
           </p>
           <HowToTest />
           <label className="block text-sm font-medium">
@@ -91,12 +89,12 @@ function Panel() {
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <button
               type="button"
-              disabled={!!active || !prompt.trim()}
+              disabled={!!active || checking || !prompt.trim()}
               className="button"
               onClick={copy}
             >
               <Copy size={16} aria-hidden />
-              Copy prompt
+              Copy benchmark prompt
             </button>
             <span className="text-muted text-sm">
               {cart.count} in cart · {money(cart.total)}
@@ -117,7 +115,9 @@ function Panel() {
           <p role="status" className="text-sm">
             {notice}
           </p>
-          {notice.startsWith('Clipboard') && <p className="select-all">{instructions}</p>}
+          {notice.startsWith('Clipboard') && (
+            <p className="wrap-anywhere whitespace-pre-wrap select-all">{instructions}</p>
+          )}
           {updated && (
             <p className="mt-2 text-sm">
               Your cart differs from the last starting cart. Restore it for a fair comparison.
@@ -141,8 +141,8 @@ function Panel() {
           </p>
           <p className="text-muted my-2">
             {timer === 'ready'
-              ? 'Paste the copied prompt into a browser assistant. If it cannot see these tools, it can use the buttons instead.'
-              : 'Use the timer buttons in UI only mode. For native tools, open this page in a WebMCP-enabled browser.'}{' '}
+              ? 'Check assistant access before Run 2. If tools are missing, record the reason under Recent runs.'
+              : 'Use the timer buttons for Run 1. Skip Run 2 if WebMCP is unavailable.'}{' '}
             <a
               className="text-link"
               target="_blank"
@@ -179,12 +179,34 @@ function Panel() {
               result.
             </p>
           )}
+          {history[0] && !history[0].enabled && !history[0].skippedWebMCP && !active && (
+            <div className="my-3 flex flex-wrap items-center gap-2">
+              <span>Skip Run 2?</span>
+              {(['failed', 'inaccessible'] as const).map((reason) => (
+                <button
+                  key={reason}
+                  className="text-link min-h-11"
+                  onClick={() =>
+                    update({
+                      history: [{ ...history[0], skippedWebMCP: reason }, ...history.slice(1)],
+                    })
+                  }
+                >
+                  {skipReasons[reason]}
+                </button>
+              ))}
+            </div>
+          )}
           {history.map((r) => (
             <details key={r.started} className="border-line border-b py-2">
               <summary className="py-1">
                 <b className="tabular-nums">{format(r.ms)}</b> ·{' '}
                 {r.enabled ? 'Tools on' : 'UI only'} · {r.calls} shopping calls ·{' '}
                 {r.model || 'Unlabeled'}
+                {r.skippedWebMCP && (
+                  <span className="block">WebMCP skipped · {skipReasons[r.skippedWebMCP]}</span>
+                )}
+                {r.enabled && !r.calls && <span className="block">No shopping tool used</span>}
               </summary>
               <p className="mt-1 whitespace-pre-wrap">{r.prompt}</p>
               <p className="text-muted">
@@ -196,6 +218,7 @@ function Panel() {
               </p>
             </details>
           ))}
+          <Results />
         </section>
       </div>
     </div>
@@ -262,7 +285,10 @@ export default function WebMCP() {
                 <button
                   type="button"
                   className="bg-accent min-h-11 rounded-sm px-3 font-semibold text-[#12323c]"
-                  disabled={!active && enabled && shop !== 'ready'}
+                  disabled={
+                    !active &&
+                    (timer === 'checking' || shop === 'checking' || (enabled && shop !== 'ready'))
+                  }
                   onClick={() => (active ? stop('button') : start('button'))}
                 >
                   {active ? 'Stop timer' : 'Start timer'}

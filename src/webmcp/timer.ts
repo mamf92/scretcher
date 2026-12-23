@@ -15,7 +15,13 @@ const run = z.object({
   initial: z.string(),
   source: z.enum(['button', 'tool']),
 });
+export const skipReasons = {
+  unsupported: 'Browser unsupported',
+  failed: 'Registration failed',
+  inaccessible: 'Assistant cannot access tools',
+} as const;
 const result = run.extend({
+  skippedWebMCP: z.enum(['unsupported', 'failed', 'inaccessible']).optional(),
   ms: z.number(),
   final: z.string(),
   stoppedBy: z.enum(['button', 'tool']),
@@ -78,8 +84,9 @@ function basket() {
 }
 type Source = 'button' | 'tool';
 export function start(source: Source) {
-  const { enabled, model, prompt, active, shop } = useDemo.getState();
+  const { enabled, model, prompt, active, shop, timer } = useDemo.getState();
   if (active) return { running: true, started: active.started };
+  if (timer === 'checking' || shop === 'checking') return { error: 'Checking browser support.' };
   if (enabled && shop !== 'ready')
     return { error: 'Shopping tools unavailable. Select UI only before starting.' };
   const started = Date.now();
@@ -90,11 +97,13 @@ export function start(source: Source) {
   return { running: true, started, shoppingTools: enabled };
 }
 export function stop(source: Source) {
-  const { active, history, shop } = useDemo.getState();
+  const { active, history, shop, timer } = useDemo.getState();
   if (!active) return { running: false };
   const ms = Math.max(0, Date.now() - active.started);
   const done = {
     ...active,
+    skippedWebMCP:
+      !active.enabled && timer === 'unavailable' ? ('unsupported' as const) : undefined,
     ms,
     final: basket(),
     stoppedBy: source,

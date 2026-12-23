@@ -58,9 +58,11 @@ The live tests use Vanilla Perfume from the shared catalogue. Native tool checks
 
 ## Compare shopping with and without tools
 
-[Open the shopping timer](https://skretcher.netlify.app/?demo=1). Enter a model label and shopping task, then copy the prompt into an assistant connected to the same browser tab. The page does not run a model. No API key belongs on the page. Leave private information out of the prompt.
+[Open the shopping timer](https://skretcher.netlify.app/?demo=1). Choose Copy benchmark prompt to send one shopping task to an assistant with browser control. The prompt asks it to use an empty cart, time the UI first, then repeat with native shopping tools if accessible. The page does not run a model. No API key belongs on the page. Leave private information out of the prompt.
 
 The demo registers `start_timer` and `stop_timer` in both modes when WebMCP is supported. Switch off shopping tools to leave just those two functions. Without WebMCP, use the timer buttons and UI only mode. Start locks the selected mode. Repeated starts keep the first timestamp. The timer survives navigation and reloads when session storage is available.
+
+The page checks browser support before timing. A completed UI trial in an unsupported browser records a skipped WebMCP run without assigning it a time. If registration fails or the assistant cannot access registered tools, select the reason under Recent runs. Export JSON preserves these outcomes. The published results cover ten separate controlled trials. Repeating a task in one conversation can give the second run an advantage.
 
 The last ten runs include elapsed wall time, model label, prompt and shopping tool invocation count, including attempts that return errors. They stay in the tab. A zero count means the assistant did not call the shopping tools during the timed interval. Compare the final cart manually, then restore the same starting cart before switching modes. The demo does not measure token usage, verify model identity or grade success.
 

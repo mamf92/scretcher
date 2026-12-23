@@ -80,6 +80,17 @@ try {
       assert.equal((await call('get_cart')).items[0].quantity, 2);
       assert.equal((await call('remove_from_cart', { productId })).total, 0);
       assert.equal((await call('remove_from_cart', { productId })).items.length, 0);
+      for (const query of ['Gaming Mouse', 'USB charger cable']) {
+        const { products } = await call('search_products', { query });
+        const { productId } = products.find((p) => p.title === query);
+        await call('set_cart_quantity', { productId, quantity: 1 });
+      }
+      const summary = page.getByRole('region', { name: 'Order summary' });
+      await summary.getByText('Original price (2 items)').waitFor();
+      for (const text of ['$125.98', 'Product savings', '−$20.00']) {
+        await summary.getByText(text, { exact: true }).waitFor();
+      }
+      assert.ok((await summary.locator('dd').last().innerText()).includes('$105.98'));
       await page.locator('footer a[href="/about"]').click();
       await page.waitForURL('**/about');
       await check();

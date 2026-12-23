@@ -60,13 +60,13 @@ export function OrderSummary({ items, children }: { items: CartItem[]; children:
       <dl className="mt-6 space-y-3 text-sm tabular-nums">
         <div className="flex flex-wrap justify-between gap-2">
           <dt>
-            Subtotal ({count} {count === 1 ? 'item' : 'items'})
+            Original price ({count} {count === 1 ? 'item' : 'items'})
           </dt>
           <dd>{money(fullPrice / 100)}</dd>
         </div>
         {savings > 0 && (
           <div className="flex justify-between gap-2">
-            <dt>Discount</dt>
+            <dt>Product savings</dt>
             <dd>−{money(savings / 100)}</dd>
           </div>
         )}

@@ -40,6 +40,14 @@ for (const native of [true, false]) {
         { name, args },
       );
     const button = (name) => page.getByRole('button', { name, exact: true });
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await button('Copy benchmark prompt').click();
+    const prompt = await page.evaluate(() => navigator.clipboard.readText());
+    assert.ok(prompt.includes(origin + '/?demo=1'));
+    assert.ok(prompt.includes('Run 1 — UI only') && prompt.includes('Run 2 — WebMCP'));
+    assert.ok(prompt.includes('Gaming Mouse') && prompt.includes('unsupported'));
+    await page.getByText('Benchmark results · 10 verified runs').click();
+    await page.getByText('14.44 s').waitFor();
     if (native) {
       await check(7);
       await page.getByLabel('Model or tester').fill('Browser trial');
@@ -58,6 +66,8 @@ for (const native of [true, false]) {
       await page.reload({ waitUntil: 'domcontentloaded' });
       await check(2);
       assert.equal((await call('stop_timer')).shoppingCalls, 0);
+      await button('Assistant cannot access tools').click();
+      await page.getByText('WebMCP skipped · Assistant cannot access tools').waitFor();
       await toggle.click();
       await check(7);
       assert.equal((await call('start_timer')).shoppingTools, true);
@@ -102,6 +112,15 @@ for (const native of [true, false]) {
     await page.waitForURL('**/cart');
     await button('Stop timer').click();
     await page.locator('aside summary').filter({ hasText: 'shopping calls' }).first().waitFor();
+    if (!native) {
+      await page.getByText('WebMCP skipped · Browser unsupported').waitFor();
+      const history = await page.evaluate(
+        () => JSON.parse(sessionStorage.getItem('skretcher-timer-v1')).history,
+      );
+      assert.equal(history.length, 1);
+      assert.equal(history[0].skippedWebMCP, 'unsupported');
+      assert.equal(history[0].enabled, false);
+    }
     assert.deepEqual(errors, []);
     console.log(
       native
