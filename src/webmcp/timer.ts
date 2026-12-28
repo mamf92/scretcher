@@ -123,11 +123,13 @@ export const useDemo = create<Session & Live>(() => ({
   announcement: '',
   copied: false,
 }));
+// The last write to shared storage failed, so this tab keeps the runs itself.
+let unsaved = false;
 export function update(patch: Partial<Session> & Partial<Live>) {
   useDemo.setState(patch);
   try {
     const state = session.parse(useDemo.getState());
-    sessionStorage.setItem(key, JSON.stringify({ ...state, history: [] }));
+    sessionStorage.setItem(key, JSON.stringify(unsaved ? state : { ...state, history: [] }));
   } catch {
     /* Storage is optional. */
   }
@@ -144,17 +146,25 @@ function currentShared(): Shared {
   const { round, model, history } = useDemo.getState();
   return { round, model, runs: history };
 }
+function mergeRuns(own: Shared['runs'], saved: Shared['runs']) {
+  const rest = saved.filter((r) => !own.some((o) => o.started === r.started));
+  return [...own, ...rest].sort((a, b) => b.started - a.started).slice(0, 30);
+}
 // Edit the newest saved copy, so two open tabs do not overwrite each other's runs.
 function edit(change: (saved: Shared) => Partial<Shared>) {
-  const saved = readShared() ?? currentShared();
+  const store = readShared();
+  const own = currentShared();
+  const saved =
+    store && !unsaved ? store : { ...own, runs: mergeRuns(own.runs, store?.runs ?? []) };
   const next = { ...saved, ...change(saved) };
   next.runs = next.runs.slice(0, 30);
-  update({ round: next.round, model: next.model, history: next.runs });
   try {
     localStorage.setItem(runsKey, JSON.stringify(next));
+    unsaved = false;
   } catch {
-    /* Storage is optional. */
+    unsaved = true;
   }
+  update({ round: next.round, model: next.model, history: next.runs });
 }
 export function nameAssistant(name: string) {
   const model = name.trim();
@@ -181,7 +191,7 @@ export function syncTabs(event: Pick<StorageEvent, 'key'>) {
   update({
     round: saved.round,
     model: saved.model,
-    history: saved.runs,
+    history: unsaved ? mergeRuns(history, saved.runs) : saved.runs,
     // The run this tab was waiting for finished elsewhere, so show its result.
     ...(waiting && fresh ? { waiting: false, expanded: true } : {}),
   });
@@ -230,13 +240,11 @@ export function hydrate() {
   const ready = opened && asked.success && !saved.active && mode === asked.data;
   const waiting = ready || (!opened && !!saved.waiting && !saved.active);
   const store = readShared();
-  const runs = store?.runs ?? [];
-  const moved = saved.history.filter((r) => !runs.some((s) => s.started === r.started));
   useDemo.setState({
     ...saved,
     round: store?.round ?? 0,
     model: store?.model ?? '',
-    history: [...runs, ...moved].sort((a, b) => b.started - a.started).slice(0, 30),
+    history: mergeRuns(saved.history, store?.runs ?? []),
     mode,
     // A running trial keeps its own task, whatever the link says.
     task: saved.active?.task ?? (task.success ? task.data : (saved.task ?? 'challenge')),
@@ -247,8 +255,9 @@ export function hydrate() {
     waiting,
     expanded: launch && !waiting && !saved.active,
   });
-  update({});
-  if (moved.length) edit(() => ({ runs: useDemo.getState().history }));
+  // Runs from an older version, or from when shared storage was full.
+  if (saved.history.length) edit(() => ({ runs: useDemo.getState().history }));
+  else update({});
 }
 export async function loadPrices() {
   const wanted = new Set(Object.values(tasks).flatMap((t) => t.expected.map((l) => l.id)));

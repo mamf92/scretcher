@@ -255,7 +255,9 @@ test('a tools link without WebMCP support does not offer a mislabelled run', () 
   }
 });
 
-test('runs are shared between tabs and a waiting tab shows the result', () => {
+test('runs are shared between tabs and a waiting tab shows the result', (t) => {
+  // Runs are told apart by their start time, so the two must not start in the same millisecond.
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const env = browser('');
   try {
     env.newTab('?demo=1');
@@ -266,6 +268,7 @@ test('runs are shared between tabs and a waiting tab shows the result', () => {
     env.newTab('?demo=1&mode=first');
     assert.equal(useDemo.getState().history.length, 1);
     useDemo.setState({ shop: 'ready', timer: 'ready' });
+    t.mock.timers.tick(1000);
     start('tool');
     stop('tool');
     const saved = useDemo.getState().history;
@@ -292,4 +295,37 @@ test('naming applies to the current round only', () => {
     useDemo.getState().history.map((r) => r.model),
     ['', 'Opus 5.6'],
   );
+});
+
+test('runs survive a reload when shared storage is full', () => {
+  const env = browser('?demo=1&mode=ui');
+  try {
+    hydrate();
+    const g = globalThis as unknown as {
+      localStorage: { setItem: (k: string, v: string) => void };
+    };
+    const write = g.localStorage.setItem;
+    const run = () => {
+      useDemo.setState({ shop: 'ready', timer: 'ready' });
+      start('button');
+      stop('button');
+    };
+    const reload = () => {
+      useDemo.setState({ loaded: false, history: [], round: 0, model: '' });
+      hydrate();
+    };
+    g.localStorage.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    run();
+    reload();
+    assert.equal(useDemo.getState().history.length, 1);
+    // Once there is room again, the kept run is shared too.
+    g.localStorage.setItem = write;
+    reload();
+    env.newTab('?demo=1');
+    assert.equal(useDemo.getState().history.length, 1);
+  } finally {
+    env.restore();
+  }
 });
