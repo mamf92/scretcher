@@ -26,7 +26,7 @@ export default function CartActions() {
       [
         ...discovery,
         ...cartActions((next) => {
-          recordEdit(next);
+          recordEdit();
           setChange(next);
           setUndone(false);
         }),
