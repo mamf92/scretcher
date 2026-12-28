@@ -1,12 +1,20 @@
 // Pure rules for the shopping experiment: tasks, modes, prompts, routes and grading.
 // Kept free of React and storage so it can be unit tested.
 
+// The demo is two runs: ui, then first. choice is an optional extra run.
 export const modes = {
-  ui: 'UI only',
-  choice: 'Free choice',
-  first: 'Tools first',
+  ui: 'Without tools',
+  choice: 'Own choice',
+  first: 'With tools',
 } as const;
 export type Mode = keyof typeof modes;
+
+// Shown in the bar at the top while a run is waiting or active. The prompts quote these.
+export const runLabels: Record<Mode, string> = {
+  ui: 'Run 1 of 2: without tools',
+  first: 'Run 2 of 2: with tools',
+  choice: 'Extra run: own choice',
+};
 
 const ids = {
   mouse: 'f6712e3b-8050-4841-bd64-f332a48f7566',
@@ -17,7 +25,7 @@ const ids = {
 export type Line = { id: string; quantity: number };
 export const tasks = {
   quick: {
-    label: 'Quick',
+    label: 'Shorter task',
     text: 'Put one Gaming Mouse and one USB charger cable in the cart if together they cost less than $110.',
     expected: [
       { id: ids.mouse, quantity: 1 },
@@ -26,7 +34,7 @@ export const tasks = {
     total: 105.98,
   },
   challenge: {
-    label: 'Challenge',
+    label: 'Main task',
     text: 'Put two USB charger cables and one of the cheaper Wireless Keyboard in the cart if together they cost less than $170.',
     expected: [
       { id: ids.cable, quantity: 2 },
@@ -36,7 +44,7 @@ export const tasks = {
   },
 } satisfies Record<string, { label: string; text: string; expected: Line[]; total: number }>;
 export type TaskId = keyof typeof tasks;
-export const taskIds = Object.keys(tasks) as TaskId[];
+export const taskIds: TaskId[] = ['challenge', 'quick'];
 
 const cents = (n: number) => Math.round(n * 100);
 
@@ -81,20 +89,19 @@ const modeLines: Record<Mode, string> = {
     "Look for the shop's WebMCP tools first, in your tool list or through document.modelContext. Use them for the task where you can. If they are unavailable or fail, continue with the visible page and tell me what went wrong. Finish by checking the cart with get_cart if you can.",
 };
 
-export function prompt(task: TaskId, mode: Mode) {
-  return `Do this shopping task on the Skretcher page: ${tasks[task].text}
-Before starting, check that the cart is empty. Ask me before removing anything. Check that Run mode is set to ${modes[mode]}, then click Start timer.
+// One prompt for every assistant: it works in a tab that is already set up, and otherwise says
+// where to go. The address opens the shop with the same task and run ready to start.
+export function prompt(task: TaskId, mode: Mode, url: string) {
+  const label = runLabels[mode];
+  return `Do this shopping task in the Skretcher demo shop: ${tasks[task].text}
+
+Use the browser you control. If a Skretcher tab is open and the bar at the top says "${label}", use that tab. Otherwise open ${url} and stay in that one tab. If the bar still does not say "${label}", or you cannot click on a live page, tell me and stop. Reading the page through web search or fetch is not enough.
+
+Before starting, check that the cart is empty. Ask me before removing anything. Then click Start timer.
 
 ${modeLines[mode]}
 
-Click Stop timer when the cart is ready, or if you get stuck. Do not check out. Report the time from Recent runs, the cart total, which route you used and why. Never estimate a time.`;
-}
-
-// For an assistant that starts outside this tab and has to open the shop first.
-export function appPrompt(task: TaskId, mode: Mode, url: string) {
-  return `First open ${url} in a browser you can control, and stay in that one tab. Reading the page through web search or fetch is not enough. If you cannot click on a live page, tell me and stop. If the demo panel is closed, open it with the WebMCP demo button at the top. Check that Task is set to ${tasks[task].label}.
-
-${prompt(task, mode)}`;
+Click Stop timer when the cart is ready, or if you get stuck. Do not check out. Report the time shown on the page, the cart total, which route you used and why. Never estimate a time.`;
 }
 
 export function shareUrl(origin: string, task: TaskId, mode: Mode) {
@@ -105,32 +112,77 @@ export function shareUrl(origin: string, task: TaskId, mode: Mode) {
 export function modeLabel(run: { mode?: Mode; enabled: boolean; required?: boolean }) {
   if (run.mode) return modes[run.mode];
   if (run.required) return 'Tools required';
-  if (!run.enabled) return 'UI only';
-  return run.required === undefined ? 'Tools on' : 'Free choice';
+  if (!run.enabled) return modes.ui;
+  return run.required === undefined ? 'Tools on' : modes.choice;
 }
 
-export type Scored = { mode?: Mode; task?: TaskId; verdict?: Verdict; ms: number };
-export type Row = {
-  mode: Mode;
-  runs: number;
-  passed: number;
-  best?: number;
-  // Percent change against the fastest passed UI only run. Negative is faster.
-  change?: number;
+export type Scored = {
+  started: number;
+  ms: number;
+  mode?: Mode;
+  task?: TaskId;
+  verdict?: Verdict;
+  route?: Route;
+  calls: number;
+  model: string;
+  round?: number;
 };
-export function compare(history: Scored[], task: TaskId): Row[] {
-  const rows = (Object.keys(modes) as Mode[]).map((mode) => {
-    const runs = history.filter((r) => r.task === task && r.mode === mode);
-    const passed = runs.filter((r) => r.verdict === 'pass');
-    const best = passed.length ? Math.min(...passed.map((r) => r.ms)) : undefined;
-    return { mode, runs: runs.length, passed: passed.length, best };
-  });
-  const base = rows[0].best;
-  return rows.map((row) => ({
-    ...row,
-    change:
-      row.mode !== 'ui' && base && row.best !== undefined
-        ? Math.round(((row.best - base) / base) * 1000) / 10
-        : undefined,
-  }));
+
+// What the assistant did, whatever it was asked to do. Runs saved before routes only have calls.
+export function usedTools(run: Pick<Scored, 'route' | 'calls'>) {
+  return run.route ? run.route === 'Tools' || run.route === 'Mixed' : run.calls > 0;
+}
+
+export type Speed = { ratio: number; kind: 'faster' | 'slower' | 'same' };
+// How many times faster or slower the run with tools was. 1.0 after rounding counts as the same.
+export function speed(withoutMs: number, withMs: number): Speed | undefined {
+  if (withoutMs <= 0 || withMs <= 0) return undefined;
+  const faster = withMs <= withoutMs;
+  const ratio = Math.round((faster ? withoutMs / withMs : withMs / withoutMs) * 10) / 10;
+  return { ratio, kind: ratio === 1 ? 'same' : faster ? 'faster' : 'slower' };
+}
+
+function fastest<T extends Scored>(runs: T[]) {
+  return runs.reduce<T | undefined>((best, r) => (!best || r.ms < best.ms ? r : best), undefined);
+}
+
+// Compare the fastest correct run each way. Failed, outdated and idle runs never count.
+export function compare(runs: Scored[]) {
+  const correct = runs.filter((r) => r.verdict === 'pass');
+  const tools = fastest(correct.filter(usedTools));
+  const clicks = fastest(correct.filter((r) => !usedTools(r) && r.route !== 'None'));
+  return tools && clicks ? speed(clicks.ms, tools.ms) : undefined;
+}
+
+// Times are only comparable within one assistant and one task. Unnamed runs stay with the round
+// they were made in, so two different unnamed assistants are never compared.
+export function groupRuns<T extends Scored>(runs: T[]) {
+  const groups = new Map<string, { name: string; task?: TaskId; runs: T[] }>();
+  for (const run of runs) {
+    const name = run.model.trim();
+    const key = JSON.stringify([name || (run.round ?? 'old'), !name, run.task]);
+    const group = groups.get(key) ?? { name, task: run.task, runs: [] };
+    group.runs.push(run);
+    groups.set(key, group);
+  }
+  const failed = (r: Scored) => Number(r.verdict === 'fail');
+  for (const group of groups.values())
+    group.runs.sort((a, b) => failed(a) - failed(b) || a.ms - b.ms);
+  return [...groups.values()];
+}
+
+// Count repeats but keep the order in which tools were first used.
+export function countTools(names: string[]) {
+  const counts = new Map<string, number>();
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return [...counts].map(([name, count]) => ({ name, count }));
+}
+export function toolList(names: string[]) {
+  return countTools(names)
+    .map(({ name, count }) => (count > 1 ? `${name} ×${count}` : name))
+    .join(', ');
+}
+
+export function seconds(ms: number) {
+  return (Math.round(ms / 100) / 10).toFixed(1) + ' s';
 }

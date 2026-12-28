@@ -11,6 +11,11 @@ import {
   setMode,
   update,
   countCall,
+  nameAssistant,
+  nextAssistant,
+  prepare,
+  runsKey,
+  syncTabs,
 } from '@/webmcp/timer';
 import { cartActions } from '@/webmcp/actions';
 import { useCartStore } from '@/store/cartStore';
@@ -38,6 +43,9 @@ beforeEach(() => {
   useCartStore.setState({ items: [], orderSummary: [] });
   useDemo.setState({
     active: null,
+    waiting: false,
+    round: 0,
+    model: '',
     history: [],
     shop: 'ready',
     timer: 'ready',
@@ -52,7 +60,7 @@ test('page edits count as UI and tool edits do not', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => Response.json({ data: mouse }));
   const [set] = cartActions(() => {});
   assert.equal(start('button').running, true);
-  countCall();
+  countCall('set_cart_quantity');
   await set.execute({ productId: mouse.id, quantity: 1 });
   useCartStore.getState().addItem(cable, 1);
   const done = stop('button');
@@ -65,6 +73,8 @@ test('page edits count as UI and tool edits do not', async (t) => {
   assert.equal(run.mode, 'choice');
   assert.equal(run.task, 'quick');
   assert.equal(run.finalCart?.length, 2);
+  assert.deepEqual(run.tools, ['set_cart_quantity']);
+  assert.equal(done.toolsUsed, 'set_cart_quantity');
 });
 
 test('timer calls and edits after stop are not counted', () => {
@@ -73,7 +83,7 @@ test('timer calls and edits after stop are not counted', () => {
   assert.equal(done.route, 'None');
   assert.equal(done.result, 'fail');
   useCartStore.getState().addItem(cable, 1);
-  countCall();
+  countCall('get_cart');
   assert.equal(useDemo.getState().history[0].uiChanges, 0);
   assert.equal(useDemo.getState().history[0].calls, 0);
 });
@@ -86,7 +96,7 @@ test('UI only route and a warning for a cart that is not empty', () => {
   useCartStore.getState().addItem(mouse, 1);
   const done = stop('button');
   assert.equal(done.route, 'UI');
-  assert.equal(done.mode, 'UI only');
+  assert.equal(done.mode, 'Without tools');
   assert.equal(done.result, 'pass');
 });
 
@@ -177,10 +187,109 @@ test('a reload during a run keeps its task over the link', () => {
   update({ task: 'challenge', open: true });
   start('button');
   useDemo.setState({ loaded: false, task: 'quick' });
+  assert.equal(useDemo.getState().active?.task, 'challenge');
   hydrate();
   assert.equal(useDemo.getState().task, 'challenge');
   stop('button');
   delete g.sessionStorage;
   delete g.location;
   delete g.document;
+});
+
+// A minimal browser: enough storage and address for hydrate and syncTabs.
+function browser(search: string, webmcp = true) {
+  const make = () => {
+    const store = new Map<string, string>();
+    return {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    };
+  };
+  const g = globalThis as Record<string, unknown>;
+  const keys = ['sessionStorage', 'localStorage', 'location', 'document'];
+  const before = keys.map((k) => Object.getOwnPropertyDescriptor(g, k));
+  const set = (k: string, value: unknown) =>
+    Object.defineProperty(g, k, { value, configurable: true, writable: true });
+  set('sessionStorage', make());
+  set('localStorage', make());
+  set('location', { search });
+  set('document', webmcp ? { modelContext: { registerTool() {} } } : {});
+  return {
+    newTab(next: string) {
+      set('sessionStorage', make());
+      set('location', { search: next });
+      useDemo.setState({ loaded: false, history: [], round: 0, model: '' });
+      hydrate();
+    },
+    restore() {
+      keys.forEach((k, i) => {
+        if (before[i]) Object.defineProperty(g, k, before[i]);
+        else delete g[k];
+      });
+    },
+  };
+}
+
+test('a prompt link is ready to start, a plain demo link shows the steps', () => {
+  const env = browser('');
+  try {
+    env.newTab('?demo=1&task=quick&mode=first');
+    let s = useDemo.getState();
+    assert.deepEqual([s.waiting, s.expanded, s.mode, s.task], [true, false, 'first', 'quick']);
+    env.newTab('?demo=1');
+    s = useDemo.getState();
+    assert.deepEqual([s.waiting, s.expanded, s.mode, s.task], [false, true, 'ui', 'challenge']);
+  } finally {
+    env.restore();
+  }
+});
+
+test('a tools link without WebMCP support does not offer a mislabelled run', () => {
+  const env = browser('', false);
+  try {
+    env.newTab('?demo=1&mode=first');
+    const s = useDemo.getState();
+    assert.deepEqual([s.waiting, s.expanded, s.mode], [false, true, 'ui']);
+  } finally {
+    env.restore();
+  }
+});
+
+test('runs are shared between tabs and a waiting tab shows the result', () => {
+  const env = browser('');
+  try {
+    env.newTab('?demo=1');
+    setMode('ui');
+    start('button');
+    stop('button');
+    // The assistant's own tab sees the first run.
+    env.newTab('?demo=1&mode=first');
+    assert.equal(useDemo.getState().history.length, 1);
+    useDemo.setState({ shop: 'ready', timer: 'ready' });
+    start('tool');
+    stop('tool');
+    const saved = useDemo.getState().history;
+    assert.equal(saved.length, 2);
+    // The visitor's tab was still waiting for run 2.
+    useDemo.setState({ history: saved.slice(1) });
+    prepare('first');
+    syncTabs({ key: runsKey });
+    const s = useDemo.getState();
+    assert.deepEqual([s.waiting, s.expanded, s.history.length], [false, true, 2]);
+  } finally {
+    env.restore();
+  }
+});
+
+test('naming applies to the current round only', () => {
+  start('button');
+  stop('button');
+  nameAssistant(' Opus 5.6 ');
+  nextAssistant();
+  start('button');
+  stop('button');
+  assert.deepEqual(
+    useDemo.getState().history.map((r) => r.model),
+    ['', 'Opus 5.6'],
+  );
 });

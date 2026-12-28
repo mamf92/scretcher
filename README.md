@@ -60,17 +60,23 @@ The live tests use Vanilla Perfume from the shared catalogue. Native tool checks
 
 ## Compare shopping with and without tools
 
-[Open the shopping timer](https://skretcher.netlify.app/?demo=1). Choose a task, choose a mode, copy the prompt and paste it into an assistant. Copy prompt is for an assistant that already controls this tab. "Using another tab or app?" copies the same prompt with a link that opens the shop with the same task and mode, plus steps to open it first. Start a new chat for each run, so no run benefits from knowing the page. Each run should start with an empty cart.
+[Open the demo](https://skretcher.netlify.app/?demo=1). It gives an assistant the same task twice, first without and then with the shop's tools, and compares the two times.
 
-There are two tasks. Quick puts one Gaming Mouse and one USB charger cable in the cart (expected total $105.98). Challenge puts two USB charger cables and the cheaper $75.99 Wireless Keyboard in the cart (expected total $167.97). Expected carts are defined by product ID and quantity in [experiment.ts](src/webmcp/experiment.ts). If live prices no longer add up to the expected total, the run is marked as task outdated instead of failed.
+1. Press Copy prompt 1 and paste it into a new chat. The assistant starts the timer, shops by clicking and stops the timer.
+2. Press Empty cart and copy prompt 2, and paste it into another new chat. This time the shop's tools are registered. The bar at the top lists each tool as it is called.
+3. Read the result, name the assistant and test another one.
 
-There are three modes. UI only registers no shopping tools. Free choice registers them and lets the assistant pick its route. Tools first asks the assistant to try the tools first and allows a fallback to the page, which is recorded. Runs saved earlier as Tools required or Tools on keep those labels.
+Each prompt works for an assistant in this browser and for one in a separate app. It uses a Skretcher tab that is set up for the run, and otherwise opens the shop with the same task and run ready to start. Start a new chat for each run, so no run benefits from knowing the page. Runs are saved in the browser where they happen and are shared between its tabs. An app that drives its own browser profile shows its results there.
 
-The demo registers `start_timer` and `stop_timer` in all three modes when WebMCP is supported. Without WebMCP, use the timer buttons and UI only. Start locks the selected mode. Repeated starts keep the first timestamp. The timer survives navigation and reloads when session storage is available.
+The main task puts two USB charger cables and the cheaper $75.99 Wireless Keyboard in the cart (expected total $167.97). Options has a shorter task with one Gaming Mouse and one USB charger cable ($105.98), and an extra run where the assistant picks its own route. Expected carts are defined by product ID and quantity in [experiment.ts](src/webmcp/experiment.ts). Correct items means the final cart holds exactly those products and quantities and nothing else. If live prices no longer add up to the expected total, the run is marked Prices changed instead of Wrong items.
 
-When the timer stops, the page saves the task, mode, time, tester, shopping tool calls, cart changes made through the page, the final cart, the total and whether the cart matched the task. The route (Tools, UI, Mixed or None) comes from those recorded events, not from what the assistant reports. Only events between start and stop count, and timer tools are not shopping calls. Compare modes shows the fastest passed run per mode for the selected task, green when faster than UI only and red when slower. Failed runs stay in Recent runs but never count. The last 30 runs stay in the tab. Export JSON includes every field. The demo does not measure token usage or verify model identity.
+The demo registers `start_timer` and `stop_timer` in every run when WebMCP is supported. Repeated starts keep the first timestamp. The timer survives navigation and reloads when session storage is available. Without WebMCP, only the run without tools can start in that browser.
 
-The published results come from the earlier two-mode benchmark. Agents in its Tools on mode could still use the page, so it matches Free choice more than Tools first.
+When the timer stops, the page saves the task, mode, time, assistant name, the shopping tools in the order they were called, cart changes made by clicking, the final cart, the total and the cart check. The route (Tools, UI, Mixed or None) comes from those recorded events, not from what the assistant reports. Only events between start and stop count, and timer tools are not shopping calls.
+
+All runs groups the last 30 runs by assistant and colours them by what the assistant did, not by what it was asked to do. Faster or slower compares the fastest run each way with the correct items, within one assistant and one task. Unnamed runs are only compared with others from the same round. Export runs includes every field. Runs saved earlier as Tools required or Tools on keep those labels. The demo does not measure token usage or verify model identity.
+
+The published result comes from an earlier benchmark on the shorter task. Its assistants had the tools but could still use the page, and one of five did.
 
 ### Test with Claude Code
 
