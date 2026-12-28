@@ -140,6 +140,13 @@ function Panel() {
               ))}
             </div>
             <p className="text-muted text-sm">{modeHelp[mode]}</p>
+            {timer === 'unavailable' && (
+              <p className="text-sm">
+                Free choice and Tools first need WebMCP, which this browser doesn’t offer. On the
+                live shop recent Chrome has it. Elsewhere, turn on
+                chrome://flags/#enable-webmcp-testing.
+              </p>
+            )}
           </fieldset>
           <h3 className="mt-4 text-sm font-semibold">3. Copy the prompt</h3>
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
