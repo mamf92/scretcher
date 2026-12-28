@@ -48,6 +48,8 @@ const result = run.extend({
   total: z.number().optional(),
   route: z.enum(['Tools', 'UI', 'Mixed', 'None']).optional(),
   verdict: z.enum(['pass', 'fail', 'outdated']).optional(),
+  // Graded once live prices arrive, so an outdated task never counts as a pass.
+  pendingGrade: z.boolean().optional(),
   stoppedBy: z.enum(['button', 'tool']),
   available: z.boolean(),
 });
@@ -82,6 +84,7 @@ type Live = {
   timer: Status;
   // Live catalogue prices for the task products, used to spot an outdated task.
   prices: Record<string, number>;
+  pricesReady: boolean;
   announcement: string;
 };
 export const useDemo = create<Session & Live>(() => ({
@@ -91,6 +94,7 @@ export const useDemo = create<Session & Live>(() => ({
   shop: 'checking',
   timer: 'checking',
   prices: {},
+  pricesReady: false,
   announcement: '',
 }));
 export function update(patch: Partial<Session> & Partial<Live>) {
@@ -131,7 +135,8 @@ export function hydrate() {
   useDemo.setState({
     ...saved,
     mode,
-    task: task.success ? task.data : (saved.task ?? 'quick'),
+    // A running trial keeps its own task, whatever the link says.
+    task: saved.active?.task ?? (task.success ? task.data : (saved.task ?? 'quick')),
     enabled: mode !== 'ui',
     required: false,
     loaded: true,
@@ -151,7 +156,16 @@ export async function loadPrices() {
       }
     }),
   );
-  useDemo.setState({ prices });
+  useDemo.setState({ prices, pricesReady: true });
+  const { history } = useDemo.getState();
+  if (history.some((r) => r.pendingGrade))
+    update({
+      history: history.map((r) =>
+        r.pendingGrade && r.task && r.finalCart
+          ? { ...r, pendingGrade: undefined, verdict: grade(r.task, r.finalCart, prices) }
+          : r,
+      ),
+    });
 }
 function basket(items = useCartStore.getState().items) {
   return JSON.stringify(items.map((i) => [i.id, i.quantity]).sort());
@@ -207,7 +221,7 @@ export function start(source: Source) {
   };
 }
 export function stop(source: Source) {
-  const { active, history, shop, timer, prices } = useDemo.getState();
+  const { active, history, shop, timer, prices, pricesReady } = useDemo.getState();
   if (!active) return { running: false };
   unsubscribe?.();
   unsubscribe = undefined;
@@ -220,7 +234,8 @@ export function stop(source: Source) {
     unitPrice: price(i),
   }));
   const way = route(active.calls, active.uiChanges ?? 0);
-  const verdict = active.task ? grade(active.task, finalCart, prices) : undefined;
+  const pendingGrade = !!active.task && !pricesReady;
+  const verdict = active.task && pricesReady ? grade(active.task, finalCart, prices) : undefined;
   const done: Run = {
     ...active,
     skippedWebMCP:
@@ -231,6 +246,7 @@ export function stop(source: Source) {
     total: cartTotal(items),
     route: way,
     verdict,
+    pendingGrade: pendingGrade || undefined,
     stoppedBy: source,
     available: !active.enabled || shop === 'ready',
   };
@@ -240,7 +256,11 @@ export function stop(source: Source) {
     expanded: true,
     history: [done, ...history].slice(0, 30),
     announcement: `Timer stopped at ${(ms / 1000).toFixed(1)} seconds. ${
-      verdict ? verdictText[verdict] + '. ' : ''
+      verdict
+        ? verdictText[verdict] + '. '
+        : pendingGrade
+          ? 'Checking the cart against live prices. '
+          : ''
     }Route: ${way}.`,
   });
   return {

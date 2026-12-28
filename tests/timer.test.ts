@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 import {
+  hydrate,
+  loadPrices,
   useDemo,
   start,
   stop,
@@ -40,6 +42,7 @@ beforeEach(() => {
     shop: 'ready',
     timer: 'ready',
     prices: {},
+    pricesReady: true,
     task: 'quick',
   });
   setMode('choice');
@@ -137,4 +140,47 @@ test('sessions and runs saved before modes still load', () => {
   start('button');
   stop('button');
   assert.equal(useDemo.getState().history.length, 2);
+});
+
+test('a run stopped before prices load is graded when they arrive', async (t) => {
+  useDemo.setState({ pricesReady: false });
+  start('button');
+  useCartStore.getState().addItem(cable, 1);
+  useCartStore.getState().addItem(mouse, 1);
+  const done = stop('button');
+  assert.equal(done.result, undefined);
+  assert.equal(useDemo.getState().history[0].pendingGrade, true);
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const id = String(url).split('/').pop();
+    const item = [cable, mouse].find((p) => p.id === id);
+    return item
+      ? Response.json({
+          data: item === cable ? { ...cable, price: 50, discountedPrice: 50 } : item,
+        })
+      : new Response('{}', { status: 404 });
+  });
+  await loadPrices();
+  const [run] = useDemo.getState().history;
+  assert.equal(run.pendingGrade, undefined);
+  assert.equal(run.verdict, 'outdated');
+});
+
+test('a reload during a run keeps its task over the link', () => {
+  const store = new Map<string, string>();
+  const g = globalThis as Record<string, unknown>;
+  g.sessionStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => store.set(k, v),
+  };
+  g.location = { search: '?demo=1&task=quick&mode=ui' };
+  g.document = {};
+  update({ task: 'challenge', open: true });
+  start('button');
+  useDemo.setState({ loaded: false, task: 'quick' });
+  hydrate();
+  assert.equal(useDemo.getState().task, 'challenge');
+  stop('button');
+  delete g.sessionStorage;
+  delete g.location;
+  delete g.document;
 });

@@ -245,6 +245,7 @@ function Panel() {
                 <summary className="py-1">
                   <b className="tabular-nums">{format(r.ms)}</b> · {modeLabel(r)}
                   {r.task && <> · {tasks[r.task].label}</>} · {r.model || 'Unlabeled'}
+                  {r.pendingGrade && <span className="text-muted ml-2">Checking prices…</span>}
                   {r.verdict && (
                     <span
                       className={
