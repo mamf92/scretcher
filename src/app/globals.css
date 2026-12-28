@@ -9,6 +9,7 @@
   --line: #d6d8d4;
   --muted: #52616a;
   --danger: #a22c1d;
+  --success: #1d6b3a;
   --focus: #0669a3;
   --control-height: 2.875rem;
   --corner: 4px;
@@ -24,6 +25,7 @@
     --line: #43545d;
     --muted: #b5c5ca;
     --danger: #ff9984;
+    --success: #8fe0a8;
     --focus: #ffcb7f;
   }
 }
@@ -39,6 +41,7 @@
   --color-accent: #f8c778;
   --color-surface: var(--surface);
   --color-danger: var(--danger);
+  --color-success: var(--success);
 }
 
 @layer base {

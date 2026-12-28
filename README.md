@@ -42,7 +42,7 @@ NEXT_PUBLIC_WEBMCP=true npm run build
 npm start
 ```
 
-The switch is read at build time. Omit it locally or set it to false and rebuild to disable registration. Netlify production settings live in [netlify.toml](netlify.toml). Branch and deploy previews use Netlify’s CONTEXT variable to discourage indexing. Set PREVIEW=true for other preview builds.
+The switch is read at build time. Omit it locally or set it to false and rebuild to disable registration. Netlify production and deploy preview settings live in [netlify.toml](netlify.toml). Both enable WebMCP. Branch and deploy previews use Netlify’s CONTEXT variable to discourage indexing. Set PREVIEW=true for other preview builds.
 
 The production site sends a Chrome origin trial token, so supported Chrome versions enable WebMCP without a flag. The token lives in [origin-trial.ts](src/webmcp/origin-trial.ts), covers only `https://skretcher.netlify.app` and expires on 25 May 2027. Local builds and deploy previews still need the Chrome flag `chrome://flags/#enable-webmcp-testing`.
 
@@ -60,13 +60,17 @@ The live tests use Vanilla Perfume from the shared catalogue. Native tool checks
 
 ## Compare shopping with and without tools
 
-[Open the shopping timer](https://skretcher.netlify.app/?demo=1). Copy the short prompt for an assistant that already controls the tab, or the full prompt for one in another tab, a phone app or a desktop app. Both ask the assistant to start the timer, do the task and stop the timer, first in UI only and then in Tools required, and report both times. The full prompt also tells the assistant to open the shop in a browser it can control. Each run starts with an empty cart. UI only disables shopping tools. Free choice, available in the Run mode menu, allows the assistant to choose its method. Tools required checks for native cart edits and a successful final get_cart. The check does not prove that the assistant never looked at the UI. The page does not run a model. No API key belongs on the page. Leave private information out of the prompt.
+[Open the shopping timer](https://skretcher.netlify.app/?demo=1). Choose a task, choose a mode, copy the prompt and paste it into an assistant. Copy prompt is for an assistant that already controls this tab. "Using another tab or app?" copies the same prompt with a link that opens the shop with the same task and mode, plus steps to open it first. Start a new chat for each run, so no run benefits from knowing the page. Each run should start with an empty cart.
 
-The demo registers `start_timer` and `stop_timer` in all three modes when WebMCP is supported. Select UI only to leave just those two functions. Without WebMCP, use the timer buttons and UI only mode. Start locks the selected mode. Repeated starts keep the first timestamp. The timer survives navigation and reloads when session storage is available.
+There are two tasks. Quick puts one Gaming Mouse and one USB charger cable in the cart (expected total $105.98). Challenge puts two USB charger cables and the cheaper $75.99 Wireless Keyboard in the cart (expected total $167.97). Expected carts are defined by product ID and quantity in [experiment.ts](src/webmcp/experiment.ts). If live prices no longer add up to the expected total, the run is marked as task outdated instead of failed.
 
-The page checks browser support before timing. A completed UI trial in an unsupported browser records a skipped WebMCP run without assigning it a time. If registration fails or the assistant cannot access registered tools, select the reason under Recent runs. Export JSON preserves these outcomes. The published results cover ten separate controlled trials from the earlier two-mode benchmark. Repeating a task in one conversation can give the second run an advantage.
+There are three modes. UI only registers no shopping tools. Free choice registers them and lets the assistant pick its route. Tools first asks the assistant to try the tools first and allows a fallback to the page, which is recorded. Runs saved earlier as Tools required or Tools on keep those labels.
 
-The last ten runs include elapsed wall time, model label, prompt and shopping tool invocation count, including attempts that return errors. They stay in the tab. A zero count means the assistant did not call the shopping tools during the timed interval. Compare the final cart manually, then restore the same starting cart before switching modes. The demo does not measure token usage, verify model identity or grade success.
+The demo registers `start_timer` and `stop_timer` in all three modes when WebMCP is supported. Without WebMCP, use the timer buttons and UI only. Start locks the selected mode. Repeated starts keep the first timestamp. The timer survives navigation and reloads when session storage is available.
+
+When the timer stops, the page saves the task, mode, time, tester, shopping tool calls, cart changes made through the page, the final cart, the total and whether the cart matched the task. The route (Tools, UI, Mixed or None) comes from those recorded events, not from what the assistant reports. Only events between start and stop count, and timer tools are not shopping calls. Compare modes shows the fastest passed run per mode for the selected task, green when faster than UI only and red when slower. Failed runs stay in Recent runs but never count. The last 30 runs stay in the tab. Export JSON includes every field. The demo does not measure token usage or verify model identity.
+
+The published results come from the earlier two-mode benchmark. Agents in its Tools on mode could still use the page, so it matches Free choice more than Tools first.
 
 ### Test with Claude Code
 

@@ -3,3 +3,7 @@
 
 [context.production.environment]
   NEXT_PUBLIC_WEBMCP = "true"
+
+# Deploy previews show the WebMCP demo too, so changes can be checked before merging.
+[context.deploy-preview.environment]
+  NEXT_PUBLIC_WEBMCP = "true"

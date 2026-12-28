@@ -5,6 +5,7 @@ import { MAX_QUANTITY, useCartStore } from '@/store/cartStore';
 import type { CartItem } from '@/types/cart';
 import { cartSummary } from './discovery';
 import { tool } from './register';
+import { asTool } from './edits';
 
 export type CartChange = {
   before: CartItem[];
@@ -68,8 +69,9 @@ export function cartActions(announce: (change: CartChange) => void) {
         };
       }
 
-      if (existing) current.updateQuantity(productId, quantity);
-      else current.addItem(product, quantity);
+      asTool(() =>
+        existing ? current.updateQuantity(productId, quantity) : current.addItem(product, quantity),
+      );
       const message = quantity
         ? 'Quantity set to ' + quantity + ' for ' + product.title + '.'
         : product.title + ' removed.';
