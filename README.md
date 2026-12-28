@@ -42,7 +42,7 @@ NEXT_PUBLIC_WEBMCP=true npm run build
 npm start
 ```
 
-The switch is read at build time. Omit it locally or set it to false and rebuild to disable registration. Netlify production settings live in [netlify.toml](netlify.toml). Branch and deploy previews use Netlify’s CONTEXT variable to discourage indexing. Set PREVIEW=true for other preview builds.
+The switch is read at build time. Omit it locally or set it to false and rebuild to disable registration. Netlify production and deploy preview settings live in [netlify.toml](netlify.toml). Both enable WebMCP. Branch and deploy previews use Netlify’s CONTEXT variable to discourage indexing. Set PREVIEW=true for other preview builds.
 
 The production site sends a Chrome origin trial token, so supported Chrome versions enable WebMCP without a flag. The token lives in [origin-trial.ts](src/webmcp/origin-trial.ts), covers only `https://skretcher.netlify.app` and expires on 25 May 2027. Local builds and deploy previews still need the Chrome flag `chrome://flags/#enable-webmcp-testing`.
 
